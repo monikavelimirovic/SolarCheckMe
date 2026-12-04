@@ -65,3 +65,9 @@ ORIJENTACIJE = {              # riječ -> azimuth za Open-Meteo (0 = jug, -90 = 
     "istok": -90,
     "zapad": 90,
 }
+
+# Godina istorijskih podataka za godišnju procjenu (Analiza).
+GODINA_PROCJENE = 2025
+
+# Ako je posljednja uspješna prognoza starija od ovoliko sati, korisniku prikazujemo upozorenje.
+PROGNOZA_STARA_NAKON_H = 3

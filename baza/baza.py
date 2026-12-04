@@ -121,14 +121,35 @@ def sacuvaj_satne_podatke(preuzimanje_id, lokacija, tilt, azimuth, satni, vrsta_
         kon.close()
 
 
-def procitaj_posljednje_preuzimanje(lokacija, putanja=PUTANJA_BAZE):
-    """Vraća posljednje preuzimanje za lokaciju (kao dict) ili None."""
+def procitaj_posljednje_preuzimanje(lokacija, izvor=None, samo_uspjesna=False,
+                                    putanja=PUTANJA_BAZE):
+    """Vraća posljednje preuzimanje za lokaciju (kao dict) ili None.
+
+    izvor: npr. 'Open-Meteo Forecast API' (None = bilo koji izvor)
+    samo_uspjesna: True = preskoči neuspjela preuzimanja
+    """
+    upit = "SELECT * FROM preuzimanja WHERE lokacija = ?"
+    parametri = [lokacija]
+    if izvor is not None:
+        upit += " AND izvor = ?"
+        parametri.append(izvor)
+    if samo_uspjesna:
+        upit += " AND uspjesno = 1"
+    upit += " ORDER BY id DESC LIMIT 1"
+
     kon = otvori_konekciju(putanja)
     try:
-        red = kon.execute(
-            "SELECT * FROM preuzimanja WHERE lokacija = ? ORDER BY id DESC LIMIT 1",
-            (lokacija,),
-        ).fetchone()
+        red = kon.execute(upit, parametri).fetchone()
+        return dict(red) if red else None
+    finally:
+        kon.close()
+
+
+def procitaj_preuzimanje(preuzimanje_id, putanja=PUTANJA_BAZE):
+    """Vraća jedno preuzimanje po id-u (kao dict) ili None."""
+    kon = otvori_konekciju(putanja)
+    try:
+        red = kon.execute("SELECT * FROM preuzimanja WHERE id = ?", (preuzimanje_id,)).fetchone()
         return dict(red) if red else None
     finally:
         kon.close()

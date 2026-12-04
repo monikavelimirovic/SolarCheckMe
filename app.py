@@ -1,0 +1,315 @@
+# Faza 5a: Flask backend - API rute koje vraćaju JSON.
+# Podaci se čitaju iz BAZE. API se poziva samo kad za izabrani položaj panela
+# podataka još nema (dogovor iz CLAUDE.md, "Otvorena pitanja / odluke").
+#
+# Pokretanje: python app.py   ->  http://127.0.0.1:5000/api/lokacije
+#
+# Oznake podataka u odgovorima:
+#   meteoroloski - stvarni podaci iz Open-Meteo API-ja (izvor + period + vrijeme preuzimanja)
+#   procjena     - naši proračuni
+#   simulirano   - simulirana "izmjerena" proizvodnja (NIJE stvarno mjerenje)
+
+from datetime import date, datetime, timedelta, timezone
+
+from flask import Flask, jsonify, request
+
+from config import (LOKACIJE, NAGIBI, ORIJENTACIJE, PR, UDIO_DIREKTNE_POTROSNJE,
+                    GODINA_PROCJENE, PROGNOZA_STARA_NAKON_H)
+from baza.baza import (PUTANJA_BAZE, kreiraj_bazu, procitaj_satne_podatke,
+                       broj_satnih_zapisa, procitaj_posljednje_preuzimanje,
+                       procitaj_preuzimanje)
+from obrada.proizvodnja import (proizvodnja_po_satima, broj_upozorenja, agregiraj,
+                                prosjek_po_satu)
+from obrada.finansije import finansijska_procjena, preporuka
+from obrada.alarm import provjeri_alarm, simuliraj_izmjereno
+from prikupljanje import prikupi, IZVOR as IZVOR_PROGNOZA
+from preuzmi_istoriju import obezbijedi_istoriju
+from validacija_unosa import (procitaj_broj, provjeri_lokaciju, provjeri_nagib,
+                              provjeri_orijentaciju, provjeri_datum)
+
+app = Flask(__name__)
+app.config["PUTANJA_BAZE"] = PUTANJA_BAZE  # testovi ovo mijenjaju u privremenu bazu
+app.json.ensure_ascii = False             # naša slova (č, ć, š...) ostaju čitljiva u JSON-u
+
+NAPOMENA_VRIJEME = "Sva vremena su prikazana u zimskom vremenu (UTC+1)."
+REZERVNI_TILT, REZERVNI_AZIMUTH = 30, 0  # ako API ne radi: podaci za 30°/jug
+
+
+def baza():
+    return app.config["PUTANJA_BAZE"]
+
+
+@app.errorhandler(ValueError)
+def neispravan_unos(greska):
+    """Svaka ValueError iz validacije postaje HTTP 400 sa porukom za korisnika."""
+    return jsonify({"greska": str(greska)}), 400
+
+
+def greska(poruka, kod):
+    return jsonify({"greska": poruka}), kod
+
+
+def naziv_orijentacije(azimuth):
+    for naziv, vrijednost in ORIJENTACIJE.items():
+        if vrijednost == azimuth:
+            return naziv
+    return str(azimuth)
+
+
+def opis_izvora(satni):
+    """Podaci o porijeklu meteoroloških podataka: izvor i vrijeme preuzimanja."""
+    posljednje_id = max(red["preuzimanje_id"] for red in satni)
+    preuzimanje = procitaj_preuzimanje(posljednje_id, putanja=baza())
+    return {
+        "oznaka": "meteoroloski",
+        "izvor": preuzimanje["izvor"],
+        "preuzeto_utc": preuzimanje["preuzeto_utc"],
+        "period": f"{satni[0]['vrijeme']} – {satni[-1]['vrijeme']}",
+    }
+
+
+def obezbijedi_prognozu(lokacija, tilt, azimuth):
+    """Ako za položaj nema današnje prognoze u bazi, preuzme je jednom.
+
+    Vraća (tilt, azimuth, napomena) koji se stvarno koriste. Ako preuzimanje ne uspije,
+    prelazi na 30°/jug uz napomenu.
+    """
+    danas = date.today().isoformat()
+    if broj_satnih_zapisa(lokacija, danas, danas, "prognoza", tilt, azimuth, putanja=baza()):
+        return tilt, azimuth, None
+
+    rezultat = prikupi(lokacija, tilt=tilt, azimuth=azimuth, putanja_baze=baza())
+    if rezultat["uspjesno"] or (tilt, azimuth) == (REZERVNI_TILT, REZERVNI_AZIMUTH):
+        return tilt, azimuth, None
+
+    napomena = (f"Prognozu za nagib {tilt}° i orijentaciju {naziv_orijentacije(azimuth)} "
+                f"trenutno nije moguće preuzeti. Prikazani su podaci za nagib 30° i jug.")
+    return REZERVNI_TILT, REZERVNI_AZIMUTH, napomena
+
+
+def upozorenje_o_starosti(lokacija, preuzeto_utc):
+    """Upozorenje ako posljednje osvježavanje nije uspjelo ili su podaci stari."""
+    posljednje = procitaj_posljednje_preuzimanje(lokacija, izvor=IZVOR_PROGNOZA, putanja=baza())
+    starost_h = (datetime.now(timezone.utc) - datetime.fromisoformat(preuzeto_utc)).total_seconds() / 3600
+
+    if posljednje and not posljednje["uspjesno"]:
+        return (f"Posljednje osvježavanje podataka nije uspjelo. Prikazani su posljednji "
+                f"sačuvani podaci, preuzeti {preuzeto_utc} (UTC).")
+    if starost_h > PROGNOZA_STARA_NAKON_H:
+        return f"Podaci su stari {starost_h:.0f} h (preuzeti {preuzeto_utc} UTC)."
+    return None
+
+
+# ---------------------------------------------------------------- RUTE
+
+@app.get("/api/lokacije")
+def api_lokacije():
+    return jsonify({
+        "lokacije": [{"naziv": naziv, "lat": k["lat"], "lon": k["lon"]}
+                     for naziv, k in LOKACIJE.items()],
+        "nagibi": NAGIBI,
+        "orijentacije": list(ORIJENTACIJE),
+        "napomena": "Koordinate gradova su približne (centar grada).",
+    })
+
+
+@app.get("/api/status")
+def api_status():
+    lokacija = provjeri_lokaciju(request.args.get("lokacija"))
+    posljednje = procitaj_posljednje_preuzimanje(lokacija, izvor=IZVOR_PROGNOZA, putanja=baza())
+    uspjesno = procitaj_posljednje_preuzimanje(lokacija, izvor=IZVOR_PROGNOZA,
+                                               samo_uspjesna=True, putanja=baza())
+    if posljednje is None:
+        return jsonify({"lokacija": lokacija, "status": "NEMA_PODATAKA",
+                        "poruka": "Za ovu lokaciju podaci još nisu preuzimani."})
+
+    odgovor = {
+        "lokacija": lokacija,
+        "izvor": posljednje["izvor"],
+        "preuzeto_utc": posljednje["preuzeto_utc"],
+        "status": "OK" if posljednje["uspjesno"] else "GRESKA",
+        "broj_zapisa": posljednje["broj_zapisa"],
+        "poruka_greske": posljednje["poruka_greske"],
+        "posljednje_uspjesno_utc": uspjesno["preuzeto_utc"] if uspjesno else None,
+    }
+    if not posljednje["uspjesno"]:
+        odgovor["upozorenje"] = ("Posljednje preuzimanje nije uspjelo. "
+                                 + (f"Posljednji ispravni podaci su od {uspjesno['preuzeto_utc']} (UTC)."
+                                    if uspjesno else "Ispravnih podataka još nema."))
+    return jsonify(odgovor)
+
+
+@app.get("/api/prognoza")
+def api_prognoza():
+    lokacija = provjeri_lokaciju(request.args.get("lokacija"))
+    snaga = procitaj_broj(request.args.get("snaga"), "snaga", 0.1, 100)
+    tilt = provjeri_nagib(request.args.get("tilt", 30))
+    azimuth = provjeri_orijentaciju(request.args.get("orijentacija", "jug"))
+
+    tilt, azimuth, napomena = obezbijedi_prognozu(lokacija, tilt, azimuth)
+
+    danas = date.today()
+    satni = procitaj_satne_podatke(lokacija, danas.isoformat(),
+                                   (danas + timedelta(days=6)).isoformat(),
+                                   "prognoza", tilt, azimuth, putanja=baza())
+    if not satni:
+        return greska("Za ovu lokaciju još nema sačuvane prognoze, a preuzimanje trenutno "
+                      "nije uspjelo. Pokušajte ponovo za nekoliko minuta.", 503)
+
+    lista = proizvodnja_po_satima(satni, snaga, PR)
+    izvor = opis_izvora(satni)
+
+    return jsonify({
+        "lokacija": lokacija, "snaga_kwp": snaga, "tilt": tilt,
+        "orijentacija": naziv_orijentacije(azimuth), "azimuth": azimuth,
+        "meteoroloski": izvor,
+        "napomena_vrijeme": NAPOMENA_VRIJEME,
+        "napomena": napomena,
+        "upozorenje": upozorenje_o_starosti(lokacija, izvor["preuzeto_utc"]),
+        "sati": [{
+            "vrijeme": red["vrijeme"],
+            "meteoroloski": {
+                "zracenje_nagnuto_wm2": red["zracenje_nagnuto"],
+                "zracenje_horizontalno_wm2": red["zracenje_horizontalno"],
+                "temperatura_c": red["temperatura"],
+                "oblacnost_posto": red["oblacnost"],
+                "vjetar_kmh": red["vjetar"],
+            },
+            "procjena": {"ocekivano_kwh": round(sat["kwh"], 3)},
+        } for red, sat in zip(satni, lista)],
+        "dnevno": {
+            "oznaka": "procjena",
+            "dani": [{"datum": d, "ocekivano_kwh": round(kwh, 2)}
+                     for d, kwh in agregiraj(lista, "dan").items()],
+        },
+    })
+
+
+@app.post("/api/procjena")
+def api_procjena():
+    podaci = request.get_json(silent=True)
+    if not isinstance(podaci, dict):
+        return greska("Zahtjev mora biti JSON objekat.", 400)
+
+    lokacija = provjeri_lokaciju(podaci.get("lokacija"))
+    snaga = procitaj_broj(podaci.get("snaga_kwp"), "snaga_kwp", 0.1, 100)
+    tilt = provjeri_nagib(podaci.get("tilt", 30))
+    azimuth = provjeri_orijentaciju(podaci.get("orijentacija", "jug"))
+    potrosnja = procitaj_broj(podaci.get("godisnja_potrosnja_kwh"), "godisnja_potrosnja_kwh", 1, 100000)
+    cijena_kwh = procitaj_broj(podaci.get("cijena_kwh"), "cijena_kwh", 0.01, 2)
+    cijena_sistema = procitaj_broj(podaci.get("cijena_sistema"), "cijena_sistema", 100, 1000000)
+
+    pocetak, kraj = f"{GODINA_PROCJENE}-01-01", f"{GODINA_PROCJENE}-12-31"
+    napomena = None
+
+    # Istorijski podaci za izabrani položaj; ako ih nema i API ne radi -> 30°/jug
+    rezultat = obezbijedi_istoriju(lokacija, pocetak, kraj, tilt, azimuth, putanja_baze=baza())
+    if not rezultat["uspjesno"] and (tilt, azimuth) != (REZERVNI_TILT, REZERVNI_AZIMUTH):
+        napomena = (f"Podatke za nagib {tilt}° i orijentaciju {naziv_orijentacije(azimuth)} "
+                    f"trenutno nije moguće preuzeti. Procjena je urađena za nagib 30° i jug.")
+        tilt, azimuth = REZERVNI_TILT, REZERVNI_AZIMUTH
+        rezultat = obezbijedi_istoriju(lokacija, pocetak, kraj, tilt, azimuth, putanja_baze=baza())
+
+    satni = procitaj_satne_podatke(lokacija, pocetak, kraj, "istorijski", tilt, azimuth,
+                                   putanja=baza())
+    if not satni:
+        return greska("Istorijski meteorološki podaci trenutno nisu dostupni. "
+                      "Pokušajte ponovo za nekoliko minuta.", 503)
+
+    lista = proizvodnja_po_satima(satni, snaga, PR)
+    godisnje = sum(sat["kwh"] for sat in lista)
+    mjesecno = agregiraj(lista, "mjesec")
+    finansije = finansijska_procjena(godisnje, potrosnja, cijena_kwh, cijena_sistema)
+
+    return jsonify({
+        "ulazi": {"lokacija": lokacija, "snaga_kwp": snaga, "tilt": tilt,
+                  "orijentacija": naziv_orijentacije(azimuth),
+                  "godisnja_potrosnja_kwh": potrosnja, "cijena_kwh": cijena_kwh,
+                  "cijena_sistema": cijena_sistema},
+        "meteoroloski": {**opis_izvora(satni), "broj_sati": len(satni),
+                         "sati_bez_zracenja": broj_upozorenja(lista)},
+        "napomena_vrijeme": NAPOMENA_VRIJEME,
+        "napomena": napomena,
+        "procjena": {
+            "oznaka": "procjena",
+            "godisnja_proizvodnja_kwh": round(godisnje, 2),
+            "mjesecna_proizvodnja": [{"mjesec": m, "kwh": round(kwh, 2)}
+                                     for m, kwh in mjesecno.items()],
+            "prosjek_po_satu_kwh": [round(v, 3) for v in prosjek_po_satu(lista).values()],
+            "odnos_proizvodnje_i_potrosnje_posto": finansije["odnos_proizvodnje_i_potrosnje_%"],
+            "godisnja_usteda_eur": finansije["godisnja_usteda_eur"],
+            "period_povrata_god": finansije["period_povrata_god"],
+            "preporuka": preporuka(finansije["odnos_proizvodnje_i_potrosnje_%"]),
+            "pretpostavke": {"pr": PR, "udio_direktne_potrosnje": UDIO_DIREKTNE_POTROSNJE,
+                             "godina_podataka": GODINA_PROCJENE},
+        },
+    })
+
+
+@app.post("/api/pracenje")
+def api_pracenje():
+    podaci = request.get_json(silent=True)
+    if not isinstance(podaci, dict):
+        return greska("Zahtjev mora biti JSON objekat.", 400)
+
+    lokacija = provjeri_lokaciju(podaci.get("lokacija"))
+    snaga = procitaj_broj(podaci.get("snaga_kwp"), "snaga_kwp", 0.1, 100)
+    tilt = provjeri_nagib(podaci.get("tilt", 30))
+    azimuth = provjeri_orijentaciju(podaci.get("orijentacija", "jug"))
+    datum = provjeri_datum(podaci.get("datum"))
+
+    ima_izmjereno = podaci.get("izmjereno_kwh") not in (None, "")
+    ima_simulaciju = podaci.get("simuliraj_gubitak") not in (None, "")
+    if ima_izmjereno == ima_simulaciju:
+        return greska("Unesite ili izmjerenu proizvodnju (izmjereno_kwh) "
+                      "ili procenat simuliranog gubitka (simuliraj_gubitak), ne oba.", 400)
+    if ima_izmjereno and datum > date.today().isoformat():
+        return greska("Izmjerena proizvodnja se ne može unijeti za budući dan.", 400)
+
+    # Očekivana proizvodnja za taj dan: prvo prognoza, pa istorijski podaci
+    napomena = None
+    satni = procitaj_satne_podatke(lokacija, datum, datum, "prognoza", tilt, azimuth, putanja=baza())
+    if not satni:
+        satni = procitaj_satne_podatke(lokacija, datum, datum, "istorijski", tilt, azimuth,
+                                       putanja=baza())
+    if not satni and date.today().isoformat() <= datum <= (date.today() + timedelta(days=6)).isoformat():
+        tilt, azimuth, napomena = obezbijedi_prognozu(lokacija, tilt, azimuth)
+        satni = procitaj_satne_podatke(lokacija, datum, datum, "prognoza", tilt, azimuth,
+                                       putanja=baza())
+    if not satni:
+        return greska("Za izabrani datum nema meteoroloških podataka u bazi. Izaberite "
+                      "datum iz perioda za koji postoje podaci (npr. narednih 7 dana).", 404)
+
+    ocekivano = sum(sat["kwh"] for sat in proizvodnja_po_satima(satni, snaga, PR))
+
+    if ima_simulaciju:
+        gubitak = procitaj_broj(podaci.get("simuliraj_gubitak"), "simuliraj_gubitak", 0, 100)
+        izmjereno = simuliraj_izmjereno(ocekivano, gubitak)
+    else:
+        kwh = procitaj_broj(podaci.get("izmjereno_kwh"), "izmjereno_kwh", 0, snaga * 24)
+        izmjereno = {"kwh": kwh, "vrsta": "uneseno",
+                     "napomena": "Vrijednost koju je unio korisnik."}
+
+    alarm = provjeri_alarm(round(ocekivano, 2), round(izmjereno["kwh"], 2))
+    upozorenje = None
+    if len(satni) < 24:
+        upozorenje = (f"Za ovaj dan postoji samo {len(satni)} od 24 sata podataka, "
+                      f"pa je očekivana proizvodnja nepotpuna.")
+
+    return jsonify({
+        "lokacija": lokacija, "datum": datum, "snaga_kwp": snaga, "tilt": tilt,
+        "orijentacija": naziv_orijentacije(azimuth),
+        "meteoroloski": opis_izvora(satni),
+        "napomena_vrijeme": NAPOMENA_VRIJEME,
+        "napomena": napomena,
+        "upozorenje": upozorenje,
+        "ocekivano": {"oznaka": "procjena", "kwh": round(ocekivano, 2)},
+        "izmjereno": {"oznaka": izmjereno["vrsta"], "kwh": round(izmjereno["kwh"], 2),
+                      "napomena": izmjereno["napomena"]},
+        "alarm": alarm,
+    })
+
+
+if __name__ == "__main__":
+    kreiraj_bazu()
+    app.run(debug=True)  # debug samo lokalno; app.run sluša samo na 127.0.0.1

@@ -96,4 +96,23 @@ preuzimaju **samo ako ih još nema u bazi** za tu lokaciju, period i položaj pa
 `azimuth`); drugo pokretanje čita iz baze. Rezultat provjere: 8.760 satnih zapisa,
 0 nedostajućih vrijednosti, identično podacima iz prezentacije.
 
+## Flask API
+
+```
+python app.py      # http://127.0.0.1:5000
+```
+
+| Ruta | Šta vraća |
+|---|---|
+| `GET /api/lokacije` | gradovi, dozvoljeni nagibi (0–40°) i orijentacije |
+| `GET /api/status?lokacija=Podgorica` | posljednje preuzimanje prognoze (OK/greška, vrijeme, broj zapisa) |
+| `GET /api/prognoza?lokacija=Podgorica&snaga=5&tilt=30&orijentacija=jug` | satna prognoza iz baze + očekivana proizvodnja po satu i danu |
+| `POST /api/procjena` | godišnja i mjesečna proizvodnja (ERA5 2025) + finansijska procjena |
+| `POST /api/pracenje` | očekivano vs izmjereno (`izmjereno_kwh`) ili simulirano (`simuliraj_gubitak`) + alarm |
+
+Svaki odgovor označava podatke: `meteoroloski` (Open-Meteo, sa izvorom i vremenom
+preuzimanja), `procjena` (naš proračun), `simulirano` (nije stvarno mjerenje).
+Neispravan unos vraća HTTP 400 sa porukom. Za položaj panela kojeg nema u bazi podaci se
+preuzimaju jednom; ako API tada ne radi, prikazuju se podaci za 30°/jug uz napomenu.
+
 > Projekat se gradi fazu po fazu; neki od fajlova iznad još ne postoje.

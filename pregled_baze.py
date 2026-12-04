@@ -27,17 +27,18 @@ def main():
                   f"{red['preuzeto_utc']} UTC, {status}, {red['broj_zapisa']} zapisa")
 
         # 3. Satni zapisi po lokaciji i vrsti
-        print("\nSatni zapisi po lokaciji:")
+        print("\nSatni zapisi po lokaciji (vrsta, nagib/azimuth):")
         redovi = kon.execute(
-            """SELECT lokacija, vrsta_podatka, COUNT(*) AS broj,
+            """SELECT lokacija, vrsta_podatka, tilt, azimuth, COUNT(*) AS broj,
                       COUNT(DISTINCT vrijeme) AS razlicitih_sati,
                       MIN(vrijeme) AS od, MAX(vrijeme) AS do
-               FROM satni_podaci GROUP BY lokacija, vrsta_podatka ORDER BY lokacija"""
+               FROM satni_podaci GROUP BY lokacija, vrsta_podatka, tilt, azimuth
+               ORDER BY lokacija, vrsta_podatka, tilt, azimuth"""
         ).fetchall()
         if not redovi:
             print("  (nema satnih podataka)")
         for r in redovi:
-            print(f"  {r['lokacija']} [{r['vrsta_podatka']}]: {r['broj']} zapisa, "
+            print(f"  {r['lokacija']} [{r['vrsta_podatka']}, {r['tilt']:g}°/{r['azimuth']:g}°]: {r['broj']} zapisa, "
                   f"{r['razlicitih_sati']} različitih sati ({r['od']} -> {r['do']})")
     finally:
         kon.close()
