@@ -39,3 +39,15 @@ def finansijska_procjena(godisnja_proizvodnja, godisnja_potrosnja, cijena_kwh,
         "period_povrata_god": round(povrat, 2) if povrat is not None else None,
         "vrsta": "procjena",
     }
+
+
+def preporuka(odnos_procenat):
+    """Tekst preporuke prema odnosu proizvodnje i potrošnje (iz godisnja_obrada.py, korak 7)."""
+    if odnos_procenat >= 100:
+        return "Visok energetski potencijal"
+    elif odnos_procenat >= 70:
+        return "Dobar energetski potencijal"
+    elif odnos_procenat >= 40:
+        return "Umjeren energetski potencijal"
+    else:
+        return "Nizak energetski potencijal za odabranu snagu sistema"

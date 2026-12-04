@@ -36,3 +36,11 @@ def test_bez_proizvodnje_nema_povrata():
 def test_neispravni_ulazi(ulazi):
     with pytest.raises(ValueError):
         finansijska_procjena(*ulazi)
+
+
+def test_preporuka():
+    from obrada.finansije import preporuka
+    assert preporuka(113.65) == "Visok energetski potencijal"
+    assert preporuka(70) == "Dobar energetski potencijal"
+    assert preporuka(40) == "Umjeren energetski potencijal"
+    assert preporuka(39.9).startswith("Nizak")
