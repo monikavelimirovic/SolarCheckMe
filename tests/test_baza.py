@@ -56,6 +56,7 @@ def test_neuspjelo_preuzimanje_se_biljezi(tmp_path, monkeypatch):
 
     rezultat = prikupljanje.prikupi("Podgorica", putanja_baze=putanja)
     assert rezultat["uspjesno"] is False
+    assert rezultat["mrezna_greska"] is True  # pad mreže -> ima smisla pokušati ponovo
 
     posljednje = procitaj_posljednje_preuzimanje("Podgorica", putanja=putanja)
     assert posljednje["uspjesno"] == 0

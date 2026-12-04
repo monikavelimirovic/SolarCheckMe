@@ -48,4 +48,36 @@ Razlog: baza ostaje mala, a čitanje jednostavno. Istorija preuzimanja ostaje u 
 i na kraju provjerava da svaki sat postoji tačno jednom.
 **Pregled baze:** `python pregled_baze.py`.
 
+## Automatsko osvježavanje prognoze
+
+```
+python osvjezavanje.py            # radi stalno: svakih 60 min preuzme prognozu za svih 10 gradova
+python osvjezavanje.py --jednom   # jedan krug pa kraj (za testiranje)
+```
+Zaustavlja se sa **Ctrl+C**. Ako jedan grad ne uspije, ostali nastavljaju; pri grešci mreže
+pokušava još jednom nakon 10 s, pa odustaje do sljedećeg kruga. Svaki pokušaj (i neuspio)
+upisuje se u bazu, pa se rad provjerava sa `python pregled_baze.py`.
+Interval i pauza su u `config.py` (`INTERVAL_OSVJEZAVANJA_MIN`, `PAUZA_PRIJE_PONOVNOG_POKUSAJA_S`).
+
+### Alternativa: Windows Task Scheduler (bez otvorenog terminala)
+
+Umjesto da terminal stalno stoji otvoren, Windows može sam svakog sata pokrenuti `--jednom`:
+
+1. Start meni → **Task Scheduler** → desno **Create Task...**
+2. **General**: ime `SolarCheck ME osvjezavanje`; označi *Run whether user is logged on or not*
+   samo ako želiš da radi i kad nisi prijavljena.
+3. **Triggers** → *New...* → *Daily*, početak npr. danas u 00:00 → označi
+   **Repeat task every: 1 hour**, *for a duration of: Indefinitely* → OK.
+4. **Actions** → *New...* → *Start a program*:
+   - **Program/script:** `C:\Users\Korisnik\Documents\solarCheck me\.venv\Scripts\python.exe`
+   - **Add arguments:** `osvjezavanje.py --jednom`
+   - **Start in:** `C:\Users\Korisnik\Documents\solarCheck me`
+     (obavezno: bez ovoga skripta ne nalazi folder `podaci/`)
+5. **Conditions** → po želji isključi *Start the task only if the computer is on AC power* (laptop).
+6. OK. Provjera: desni klik na zadatak → **Run**, pa `python pregled_baze.py`
+   (broj preuzimanja treba da poraste za 10).
+
+Napomena: Task Scheduler ne prikazuje ispis iz terminala; rezultat se vidi u bazi.
+Zadatak se gasi desnim klikom → **Disable** ili **Delete**.
+
 > Projekat se gradi fazu po fazu; neki od fajlova iznad još ne postoje.

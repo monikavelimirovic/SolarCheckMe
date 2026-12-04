@@ -7,6 +7,8 @@ import json
 import os
 from datetime import datetime, timezone
 
+import requests
+
 from config import LOKACIJE, SATNI_PARAMETRI
 from kolektor.open_meteo import preuzmi_prognozu
 from kolektor.validacija import provjeri_odgovor
@@ -31,7 +33,9 @@ def sacuvaj_json(zapis, lokacija):
 def prikupi(lokacija, tilt=30, azimuth=0, dana=7, putanja_baze=PUTANJA_BAZE):
     """Preuzima prognozu za jednu lokaciju i upisuje sve u bazu.
 
-    Vraća rječnik sa rezultatom: uspjesno, broj_zapisa, poruka_greske, nedostajuce, putanja_json.
+    Vraća rječnik sa rezultatom: uspjesno, broj_zapisa, poruka_greske, mrezna_greska,
+    nedostajuce, putanja_json. mrezna_greska = True znači da ima smisla pokušati ponovo
+    (nema interneta, timeout, greška servera).
     """
     lat = LOKACIJE[lokacija]["lat"]
     lon = LOKACIJE[lokacija]["lon"]
@@ -47,7 +51,10 @@ def prikupi(lokacija, tilt=30, azimuth=0, dana=7, putanja_baze=PUTANJA_BAZE):
     except Exception as greska:
         poruka = f"Podaci nisu preuzeti: {greska}"
         sacuvaj_preuzimanje(**opis, uspjesno=False, poruka_greske=poruka)
-        return {"uspjesno": False, "broj_zapisa": 0, "poruka_greske": poruka}
+        # requests.RequestException = greške mreže i HTTP greške servera
+        mrezna = isinstance(greska, requests.RequestException)
+        return {"uspjesno": False, "broj_zapisa": 0, "poruka_greske": poruka,
+                "mrezna_greska": mrezna}
 
     # 2. ČUVANJE SIROVOG ODGOVORA (i kad nije ispravan - korisno za provjeru)
     # tilt i azimuth čuvamo jer ih API ne vraća u odgovoru, a od njih zavisi nagnuto zračenje
@@ -63,7 +70,8 @@ def prikupi(lokacija, tilt=30, azimuth=0, dana=7, putanja_baze=PUTANJA_BAZE):
         poruka = f"Odgovor API-ja nije ispravan: {greska}"
         sacuvaj_preuzimanje(**opis, uspjesno=False, poruka_greske=poruka,
                             putanja_json=putanja_json)
-        return {"uspjesno": False, "broj_zapisa": 0, "poruka_greske": poruka}
+        return {"uspjesno": False, "broj_zapisa": 0, "poruka_greske": poruka,
+                "mrezna_greska": False}
 
     # 4. UPIS U BAZU
     satni = odgovor["hourly"]
@@ -74,6 +82,7 @@ def prikupi(lokacija, tilt=30, azimuth=0, dana=7, putanja_baze=PUTANJA_BAZE):
                                  putanja=putanja_baze)
 
     return {"uspjesno": True, "broj_zapisa": broj, "poruka_greske": None,
+            "mrezna_greska": False,
             "nedostajuce": nedostajuce, "putanja_json": putanja_json,
             "period": (satni["time"][0], satni["time"][-1])}
 

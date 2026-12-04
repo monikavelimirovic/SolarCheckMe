@@ -29,6 +29,9 @@ PRAG_ALARMA = 20
 # Koliko često (u minutima) preuzimamo novu prognozu.
 INTERVAL_OSVJEZAVANJA_MIN = 60
 
+# Pri grešci mreže: koliko sekundi čekamo prije (jednog) ponovnog pokušaja.
+PAUZA_PRIJE_PONOVNOG_POKUSAJA_S = 10
+
 # Open-Meteo adrese (ne traže API ključ).
 URL_PROGNOZA = "https://api.open-meteo.com/v1/forecast"
 URL_ISTORIJA = "https://archive-api.open-meteo.com/v1/archive"
