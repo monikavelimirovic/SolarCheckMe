@@ -4,6 +4,9 @@
 
 import os
 import sqlite3
+from datetime import datetime, timedelta
+
+from config import ZIMSKI_POMAK_S
 
 PUTANJA_BAZE = os.path.join("podaci", "solarcheck.db")
 PUTANJA_SEME = os.path.join(os.path.dirname(__file__), "sema.sql")
@@ -51,10 +54,23 @@ def sacuvaj_preuzimanje(izvor, lokacija, lat, lon, tilt, azimuth, preuzeto_utc,
         kon.close()
 
 
+def u_zimsko_vrijeme(vrijeme, utc_offset_seconds):
+    """Pretvara vrijeme iz API odgovora u zimsko vrijeme (UTC+1).
+
+    Primjer: odgovor preuzet ljeti ima pomak +2 h (7200 s), pa '2026-07-01T13:00'
+    postaje '2026-07-01T12:00'. Odgovor preuzet zimi (3600 s) ostaje isti.
+    """
+    if utc_offset_seconds == ZIMSKI_POMAK_S:
+        return vrijeme
+    t = datetime.fromisoformat(vrijeme) - timedelta(seconds=utc_offset_seconds - ZIMSKI_POMAK_S)
+    return t.strftime("%Y-%m-%dT%H:%M")
+
+
 def sacuvaj_satne_podatke(preuzimanje_id, lokacija, tilt, azimuth, satni, vrsta_podatka,
-                          putanja=PUTANJA_BAZE):
+                          utc_offset_seconds, putanja=PUTANJA_BAZE):
     """Upisuje satne podatke iz API odgovora ('hourly' dio). Vraća broj obrađenih sati.
 
+    utc_offset_seconds je iz API odgovora; vremena se pretvaraju u zimsko vrijeme (UTC+1).
     Ako sat već postoji (ista lokacija, vrijeme, vrsta, tilt, azimuth), stare vrijednosti
     se PREPISUJU novim - za svaki sat čuvamo samo najnoviju vrijednost.
     """
@@ -71,7 +87,7 @@ def sacuvaj_satne_podatke(preuzimanje_id, lokacija, tilt, azimuth, satni, vrsta_
         redovi.append((
             preuzimanje_id,
             lokacija,
-            vremena[i],
+            u_zimsko_vrijeme(vremena[i], utc_offset_seconds),
             tilt,
             azimuth,
             satni.get("shortwave_radiation", prazno)[i],

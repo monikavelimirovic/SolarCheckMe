@@ -73,6 +73,7 @@ def obezbijedi_istoriju(lokacija, pocetak, kraj, tilt=30, azimuth=0,
     pid = sacuvaj_preuzimanje(**opis, uspjesno=True, broj_zapisa=len(satni["time"]),
                               putanja_json=putanja_json)
     sacuvaj_satne_podatke(pid, lokacija, tilt, azimuth, satni, "istorijski",
+                          odgovor["utc_offset_seconds"],
                           putanja=putanja_baze)
     return {"uspjesno": True, "preuzeto": True, "poruka_greske": None}
 

@@ -9,7 +9,7 @@ from baza.baza import kreiraj_bazu, procitaj_satne_podatke, broj_satnih_zapisa
 
 def lazni_odgovor():
     sati = [f"2025-06-01T{h:02d}:00" for h in range(24)]
-    return {"hourly": {
+    return {"utc_offset_seconds": 3600, "hourly": {
         "time": sati,
         "shortwave_radiation": [0.0] * 24,
         "global_tilted_irradiance": [100.0] * 24,

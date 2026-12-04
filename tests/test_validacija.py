@@ -11,6 +11,7 @@ POLJA = ["global_tilted_irradiance", "temperature_2m"]
 def napravi_odgovor():
     """Ispravan mini-odgovor sa 3 sata."""
     return {
+        "utc_offset_seconds": 3600,
         "hourly": {
             "time": ["2025-06-01T11:00", "2025-06-01T12:00", "2025-06-01T13:00"],
             "global_tilted_irradiance": [500.0, 700.0, None],
@@ -31,7 +32,14 @@ def test_api_greska():
 
 def test_nema_hourly():
     with pytest.raises(ValueError, match="hourly"):
-        provjeri_odgovor({"latitude": 42.44}, POLJA)
+        provjeri_odgovor({"latitude": 42.44, "utc_offset_seconds": 3600}, POLJA)
+
+
+def test_nema_pomaka_vremenske_zone():
+    podaci = napravi_odgovor()
+    del podaci["utc_offset_seconds"]
+    with pytest.raises(ValueError, match="utc_offset_seconds"):
+        provjeri_odgovor(podaci, POLJA)
 
 
 def test_nedostaje_polje():
@@ -63,6 +71,6 @@ def test_sve_vrijednosti_none():
 
 
 def test_prazni_podaci():
-    podaci = {"hourly": {"time": [], "global_tilted_irradiance": [], "temperature_2m": []}}
+    podaci = {"utc_offset_seconds": 3600, "hourly": {"time": [], "global_tilted_irradiance": [], "temperature_2m": []}}
     with pytest.raises(ValueError, match="prazni"):
         provjeri_odgovor(podaci, POLJA)

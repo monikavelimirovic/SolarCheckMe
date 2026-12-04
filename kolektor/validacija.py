@@ -12,7 +12,11 @@ def provjeri_odgovor(podaci, obavezna_polja):
     if podaci.get("error"):
         raise ValueError(f"API je vratio grešku: {podaci.get('reason', 'bez objašnjenja')}")
 
-    # 2. Nema satnih podataka
+    # 2. Bez pomaka vremenske zone ne znamo kako da pretvorimo vremena u zimsko vrijeme
+    if "utc_offset_seconds" not in podaci:
+        raise ValueError("U odgovoru nedostaje 'utc_offset_seconds' (pomak vremenske zone).")
+
+    # 3. Nema satnih podataka
     if "hourly" not in podaci:
         raise ValueError("U odgovoru nema satnih podataka ('hourly').")
 

@@ -62,6 +62,7 @@ def uvezi(folder=FOLDER_SIROVI, putanja_baze=PUTANJA_BAZE):
                                   True, broj_zapisa=len(satni["time"]),
                                   putanja_json=fajl, putanja=putanja_baze)
         sacuvaj_satne_podatke(pid, zapis["lokacija"], tilt, azimuth, satni, vrsta,
+                              odgovor["utc_offset_seconds"],
                               putanja=putanja_baze)
         print(f"  uvezen: {naziv} ({vrsta}, {len(satni['time'])} sati)")
         uvezeno += 1

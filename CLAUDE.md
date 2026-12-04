@@ -159,6 +159,8 @@ python app.py
   - `preuzmi_istoriju()` prima `tilt` i `azimuth` i ne preuzima ponovo ono što već postoji u bazi.
 - **Istorijski model:** šaljemo `models=era5` (kao stara skripta i prezentacija), jer je podrazumijevani "Best match" mješavina više modela.
 
+- **Vrijeme u bazi (prije Faze 5):** sva vremena čuvamo u **zimskom vremenu (UTC+1)** cijele godine. Open-Meteo daje jedan fiksni pomak za cijeli odgovor (onaj koji važi u trenutku zahtjeva: zimi +1, ljeti +2). Provjereno na podacima za 2025: 30.03. ima sat 02:00, 26.10. ima 24 sata, svih 8.760 sati jedinstveno, vrh zračenja u 12 h i ljeti. Pri upisu se vrijeme pretvara pomoću `utc_offset_seconds` iz odgovora (`u_zimsko_vrijeme()` u `baza/baza.py`). U interfejsu i README piše: "Sva vremena su prikazana u zimskom vremenu (UTC+1)."
+
 **Otvoreno:**
 
-- **Vremenska zona i ljetnje računanje vremena:** Open-Meteo koristi jedan fiksni UTC pomak za cijeli odgovor (onaj koji važi u trenutku zahtjeva). Zimi je to +1, ljeti +2, pa isti sat može dobiti drugačiju oznaku vremena zavisno od toga kada je preuzet. Za istorijske podatke to ne smeta (preuzimamo jednom), za prognozu treba provjeriti prije Faze 5.
+- (trenutno ništa)

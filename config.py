@@ -39,6 +39,11 @@ URL_ISTORIJA = "https://archive-api.open-meteo.com/v1/archive"
 # Vremenska zona koju uvijek šaljemo API-ju.
 TIMEZONE = "Europe/Podgorica"
 
+# Sva vremena u bazi čuvamo u ZIMSKOM vremenu (UTC+1), cijele godine.
+# Open-Meteo daje jedan fiksni pomak za cijeli odgovor (zimi +1, ljeti +2), pa bez ovoga
+# isti sat preuzet u julu i u decembru dobio bi različitu oznaku. Vidi CLAUDE.md.
+ZIMSKI_POMAK_S = 3600
+
 # Satni parametri koje tražimo od API-ja.
 SATNI_PARAMETRI = [
     "shortwave_radiation",

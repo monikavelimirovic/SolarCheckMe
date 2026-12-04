@@ -79,6 +79,7 @@ def prikupi(lokacija, tilt=30, azimuth=0, dana=7, putanja_baze=PUTANJA_BAZE):
                                          broj_zapisa=len(satni["time"]),
                                          putanja_json=putanja_json)
     broj = sacuvaj_satne_podatke(preuzimanje_id, lokacija, tilt, azimuth, satni, "prognoza",
+                                 odgovor["utc_offset_seconds"],
                                  putanja=putanja_baze)
 
     return {"uspjesno": True, "broj_zapisa": broj, "poruka_greske": None,

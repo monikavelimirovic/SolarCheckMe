@@ -44,6 +44,12 @@ su jer SQLite NULL vrijednosti ne smatra jednakim (duplikati bi prošli UNIQUE p
 Razlog: baza ostaje mala, a čitanje jednostavno. Istorija preuzimanja ostaje u tabeli
 `preuzimanja` i u sirovim JSON fajlovima u `podaci/sirovi/`.
 
+**Vrijeme:** Sva vremena su prikazana u zimskom vremenu (UTC+1). Open-Meteo svaki odgovor
+daje sa jednim fiksnim pomakom (zimi +1, ljeti +2), pa pri upisu sva vremena pretvaramo u UTC+1.
+Tako isti sat uvijek ima istu oznaku, bez preskočenih i dupliranih sati pri promjeni na ljetnje
+vrijeme. Ljeti je prikazano vrijeme za sat "ranije" od sata na zidu; dnevni zbirovi se ne mijenjaju
+jer noću nema proizvodnje.
+
 **Obnova baze:** `python uvezi_sirove.py --prepisi` pravi bazu ispočetka iz `podaci/sirovi/`
 i na kraju provjerava da svaki sat postoji tačno jednom.
 **Pregled baze:** `python pregled_baze.py`.
