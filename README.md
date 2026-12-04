@@ -80,4 +80,14 @@ Umjesto da terminal stalno stoji otvoren, Windows može sam svakog sata pokrenut
 Napomena: Task Scheduler ne prikazuje ispis iz terminala; rezultat se vidi u bazi.
 Zadatak se gasi desnim klikom → **Disable** ili **Delete**.
 
+## Istorijski podaci (ERA5) za godišnju procjenu
+
+```
+python preuzmi_istoriju.py   # Podgorica, 01.01.–31.12.2025, nagib 30°, jug
+```
+Koristi Open-Meteo Historical Weather API sa `models=era5` (kao u prezentaciji). Podaci se
+preuzimaju **samo ako ih još nema u bazi** za tu lokaciju, period i položaj panela (`tilt`,
+`azimuth`); drugo pokretanje čita iz baze. Rezultat provjere: 8.760 satnih zapisa,
+0 nedostajućih vrijednosti, identično podacima iz prezentacije.
+
 > Projekat se gradi fazu po fazu; neki od fajlova iznad još ne postoje.

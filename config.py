@@ -47,3 +47,16 @@ SATNI_PARAMETRI = [
     "cloud_cover",
     "wind_speed_10m",
 ]
+
+# Model za istorijske podatke (Historical Weather API). Kao u prezentaciji: čisti ERA5.
+MODEL_ISTORIJA = "era5"
+
+# Fiksne opcije položaja panela koje nudimo korisniku (vidi CLAUDE.md, "Otvorena pitanja / odluke").
+NAGIBI = [0, 10, 20, 30, 40]  # stepeni, 0 = horizontalno
+ORIJENTACIJE = {              # riječ -> azimuth za Open-Meteo (0 = jug, -90 = istok, 90 = zapad)
+    "jug": 0,
+    "jugoistok": -45,
+    "jugozapad": 45,
+    "istok": -90,
+    "zapad": 90,
+}

@@ -142,3 +142,23 @@ python prikupljanje.py
 python -m pytest
 python app.py
 ```
+
+## Otvorena pitanja / odluke
+
+**Odlučeno:**
+
+- **Ušteda (Faza 0):** `usteda = min(proizvodnja × UDIO_DIREKTNE_POTROSNJE, potrosnja) × cijena_kwh`, sa `UDIO_DIREKTNE_POTROSNJE = 0.70` (pretpostavka). Daje 477,31 € iz prezentacije.
+- **Preklapanje prognoza (Faza 2):** za svaki sat čuvamo samo najnoviju vrijednost: `UNIQUE(lokacija, vrijeme, vrsta_podatka, tilt, azimuth)` + upsert. `tilt` i `azimuth` su `NOT NULL`. Detalji u README.
+- **Položaj panela (Faza 4a i 5):** nagnuto zračenje zavisi od `tilt`/`azimuth`, i za prognozu i za istorijske podatke.
+  - U interfejsu nudimo **samo fiksne opcije**, bez slobodnog unosa, da baza ne raste bez kontrole:
+    - nagib: 0, 10, 20, 30, 40°
+    - orijentacija: jug (0), jugoistok (−45), jugozapad (45), istok (−90), zapad (90)
+    (lista je u `config.py`: `NAGIBI`, `ORIJENTACIJE`).
+  - Kad korisnik izabere položaj za koji nema podataka u bazi, Flask **jednom** preuzme podatke za taj položaj i sačuva ih; sljedeći put se čitaju iz baze.
+  - Ako API tada ne radi: prikaži podatke za **30°/jug** uz jasnu napomenu korisniku.
+  - `preuzmi_istoriju()` prima `tilt` i `azimuth` i ne preuzima ponovo ono što već postoji u bazi.
+- **Istorijski model:** šaljemo `models=era5` (kao stara skripta i prezentacija), jer je podrazumijevani "Best match" mješavina više modela.
+
+**Otvoreno:**
+
+- **Vremenska zona i ljetnje računanje vremena:** Open-Meteo koristi jedan fiksni UTC pomak za cijeli odgovor (onaj koji važi u trenutku zahtjeva). Zimi je to +1, ljeti +2, pa isti sat može dobiti drugačiju oznaku vremena zavisno od toga kada je preuzet. Za istorijske podatke to ne smeta (preuzimamo jednom), za prognozu treba provjeriti prije Faze 5.

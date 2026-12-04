@@ -55,13 +55,15 @@ def uvezi(folder=FOLDER_SIROVI, putanja_baze=PUTANJA_BAZE):
             continue
 
         satni = odgovor["hourly"]
+        # Stari fajlovi prognoze nemaju ovo polje; istorijski ga imaju ("istorijski")
+        vrsta = zapis.get("vrsta_podatka", "prognoza")
         pid = sacuvaj_preuzimanje(zapis["izvor"], zapis["lokacija"], zapis["lat"],
                                   zapis["lon"], tilt, azimuth, zapis["preuzeto_utc"],
                                   True, broj_zapisa=len(satni["time"]),
                                   putanja_json=fajl, putanja=putanja_baze)
-        sacuvaj_satne_podatke(pid, zapis["lokacija"], tilt, azimuth, satni, "prognoza",
+        sacuvaj_satne_podatke(pid, zapis["lokacija"], tilt, azimuth, satni, vrsta,
                               putanja=putanja_baze)
-        print(f"  uvezen: {naziv} ({len(satni['time'])} sati)")
+        print(f"  uvezen: {naziv} ({vrsta}, {len(satni['time'])} sati)")
         uvezeno += 1
 
     return uvezeno, preskoceno

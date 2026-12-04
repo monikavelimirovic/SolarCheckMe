@@ -118,19 +118,50 @@ def procitaj_posljednje_preuzimanje(lokacija, putanja=PUTANJA_BAZE):
         kon.close()
 
 
-def procitaj_satne_podatke(lokacija, od, do, putanja=PUTANJA_BAZE):
+def procitaj_satne_podatke(lokacija, od, do, vrsta_podatka=None, tilt=None, azimuth=None,
+                           putanja=PUTANJA_BAZE):
     """Vraća satne podatke za lokaciju od datuma 'od' do datuma 'do' (uključivo).
 
     Datumi se zadaju kao 'GGGG-MM-DD', npr. procitaj_satne_podatke('Podgorica', '2026-12-04', '2026-12-05').
+    vrsta_podatka, tilt i azimuth su opcioni filteri (None = bez filtera).
     """
+    uslovi, parametri = napravi_uslove(lokacija, od, do, vrsta_podatka, tilt, azimuth)
     kon = otvori_konekciju(putanja)
     try:
         redovi = kon.execute(
-            """SELECT * FROM satni_podaci
-               WHERE lokacija = ? AND vrijeme >= ? AND vrijeme <= ?
-               ORDER BY vrijeme, id""",
-            (lokacija, od, do + "T23:59"),
+            f"SELECT * FROM satni_podaci WHERE {uslovi} ORDER BY vrijeme, id",
+            parametri,
         ).fetchall()
         return [dict(red) for red in redovi]
     finally:
         kon.close()
+
+
+def broj_satnih_zapisa(lokacija, od, do, vrsta_podatka=None, tilt=None, azimuth=None,
+                       putanja=PUTANJA_BAZE):
+    """Koliko satnih zapisa postoji u bazi (isti filteri kao procitaj_satne_podatke)."""
+    uslovi, parametri = napravi_uslove(lokacija, od, do, vrsta_podatka, tilt, azimuth)
+    kon = otvori_konekciju(putanja)
+    try:
+        return kon.execute(
+            f"SELECT COUNT(*) FROM satni_podaci WHERE {uslovi}", parametri
+        ).fetchone()[0]
+    finally:
+        kon.close()
+
+
+def napravi_uslove(lokacija, od, do, vrsta_podatka, tilt, azimuth):
+    """Pravi WHERE dio upita. U SQL tekst idu SAMO fiksni nazivi kolona i znakovi ?,
+    a sve vrijednosti idu odvojeno kao parametri (zaštita od SQL injection-a)."""
+    uslovi = ["lokacija = ?", "vrijeme >= ?", "vrijeme <= ?"]
+    parametri = [lokacija, od, do + "T23:59"]
+    if vrsta_podatka is not None:
+        uslovi.append("vrsta_podatka = ?")
+        parametri.append(vrsta_podatka)
+    if tilt is not None:
+        uslovi.append("tilt = ?")
+        parametri.append(tilt)
+    if azimuth is not None:
+        uslovi.append("azimuth = ?")
+        parametri.append(azimuth)
+    return " AND ".join(uslovi), parametri
