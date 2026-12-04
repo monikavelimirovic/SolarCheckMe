@@ -1,7 +1,7 @@
-# Faza 1: preuzimanje prognoze za Podgoricu i čuvanje sirovog odgovora.
-# Dograđena verzija prvobitne skripte: preuzimanje je u kolektor/open_meteo.py,
-# provjera u kolektor/validacija.py, a zapis ima isti format kao stari fajlovi
-# u podaci/arhiva/ ({izvor, lokacija, preuzeto_utc, odgovor}) + lat i lon.
+# Preuzimanje prognoze, čuvanje sirovog odgovora i upis u bazu.
+# Faza 1: preuzimanje (kolektor/open_meteo.py) i provjera (kolektor/validacija.py),
+#         sirovi zapis u podaci/sirovi/ ({izvor, lokacija, lat, lon, preuzeto_utc, odgovor}).
+# Faza 2: svako preuzimanje (i neuspjelo) se upisuje u bazu, satni podaci takođe.
 
 import json
 import os
@@ -10,7 +10,10 @@ from datetime import datetime, timezone
 from config import LOKACIJE, SATNI_PARAMETRI
 from kolektor.open_meteo import preuzmi_prognozu
 from kolektor.validacija import provjeri_odgovor
+from baza.baza import (PUTANJA_BAZE, kreiraj_bazu, sacuvaj_preuzimanje,
+                       sacuvaj_satne_podatke)
 
+IZVOR = "Open-Meteo Forecast API"
 FOLDER_SIROVI = os.path.join("podaci", "sirovi")
 
 
@@ -25,48 +28,71 @@ def sacuvaj_json(zapis, lokacija):
     return putanja
 
 
-def main():
-    # 1. LOKACIJA
-    lokacija = "Podgorica"
+def prikupi(lokacija, tilt=30, azimuth=0, dana=7, putanja_baze=PUTANJA_BAZE):
+    """Preuzima prognozu za jednu lokaciju i upisuje sve u bazu.
+
+    Vraća rječnik sa rezultatom: uspjesno, broj_zapisa, poruka_greske, nedostajuce, putanja_json.
+    """
     lat = LOKACIJE[lokacija]["lat"]
     lon = LOKACIJE[lokacija]["lon"]
-
-    # 2. PRIBAVLJANJE PODATAKA (nagib 30°, jug, 7 dana)
     preuzeto_utc = datetime.now(timezone.utc).isoformat()
+
+    # Zajednički podaci za upis u tabelu preuzimanja
+    opis = dict(izvor=IZVOR, lokacija=lokacija, lat=lat, lon=lon, tilt=tilt,
+                azimuth=azimuth, preuzeto_utc=preuzeto_utc, putanja=putanja_baze)
+
+    # 1. PRIBAVLJANJE PODATAKA
     try:
-        odgovor = preuzmi_prognozu(lat, lon, tilt=30, azimuth=0, dana=7)
+        odgovor = preuzmi_prognozu(lat, lon, tilt=tilt, azimuth=azimuth, dana=dana)
     except Exception as greska:
-        print("GREŠKA: podaci nisu preuzeti sa Open-Meteo API-ja.")
-        print("Razlog:", greska)
-        return
+        poruka = f"Podaci nisu preuzeti: {greska}"
+        sacuvaj_preuzimanje(**opis, uspjesno=False, poruka_greske=poruka)
+        return {"uspjesno": False, "broj_zapisa": 0, "poruka_greske": poruka}
+
+    # 2. ČUVANJE SIROVOG ODGOVORA (i kad nije ispravan - korisno za provjeru)
+    zapis = {"izvor": IZVOR, "lokacija": lokacija, "lat": lat, "lon": lon,
+             "preuzeto_utc": preuzeto_utc, "odgovor": odgovor}
+    putanja_json = sacuvaj_json(zapis, lokacija)
 
     # 3. PROVJERA ODGOVORA
     try:
         nedostajuce = provjeri_odgovor(odgovor, SATNI_PARAMETRI)
     except ValueError as greska:
-        print("GREŠKA: odgovor API-ja nije ispravan:", greska)
+        poruka = f"Odgovor API-ja nije ispravan: {greska}"
+        sacuvaj_preuzimanje(**opis, uspjesno=False, poruka_greske=poruka,
+                            putanja_json=putanja_json)
+        return {"uspjesno": False, "broj_zapisa": 0, "poruka_greske": poruka}
+
+    # 4. UPIS U BAZU
+    satni = odgovor["hourly"]
+    preuzimanje_id = sacuvaj_preuzimanje(**opis, uspjesno=True,
+                                         broj_zapisa=len(satni["time"]),
+                                         putanja_json=putanja_json)
+    broj = sacuvaj_satne_podatke(preuzimanje_id, lokacija, satni, "prognoza",
+                                 putanja=putanja_baze)
+
+    return {"uspjesno": True, "broj_zapisa": broj, "poruka_greske": None,
+            "nedostajuce": nedostajuce, "putanja_json": putanja_json,
+            "period": (satni["time"][0], satni["time"][-1])}
+
+
+def main():
+    kreiraj_bazu()
+    lokacija = "Podgorica"
+    rezultat = prikupi(lokacija, tilt=30, azimuth=0, dana=7)
+
+    if not rezultat["uspjesno"]:
+        print("GREŠKA:", rezultat["poruka_greske"])
+        print("Neuspjelo preuzimanje je zabilježeno u bazi.")
         return
 
-    # 4. ČUVANJE U JSON FAJL
-    zapis = {
-        "izvor": "Open-Meteo Forecast API",
-        "lokacija": lokacija,
-        "lat": lat,
-        "lon": lon,
-        "preuzeto_utc": preuzeto_utc,
-        "odgovor": odgovor,
-    }
-    putanja = sacuvaj_json(zapis, lokacija)
-
-    # 5. ISPIS
-    satni = odgovor["hourly"]
     print("Podaci su uspješno preuzeti sa Open-Meteo API-ja.")
-    print("Lokacija:", lokacija, f"({lat}, {lon})")
-    print("Preuzeto (UTC):", preuzeto_utc)
-    print("Broj satnih zapisa:", len(satni["time"]))
-    print("Period:", satni["time"][0], "->", satni["time"][-1])
-    print("Nedostajuće vrijednosti po polju:", nedostajuce)
-    print("Sačuvano u:", putanja)
+    print("Lokacija:", lokacija)
+    print("Broj satnih zapisa:", rezultat["broj_zapisa"])
+    print("Period:", rezultat["period"][0], "->", rezultat["period"][1])
+    print("Nedostajuće vrijednosti po polju:", rezultat["nedostajuce"])
+    print("Sirovi odgovor:", rezultat["putanja_json"])
+    print("Upisano u bazu:", PUTANJA_BAZE)
 
 
 if __name__ == "__main__":

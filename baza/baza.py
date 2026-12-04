@@ -1,0 +1,120 @@
+# Rad sa SQLite bazom: kreiranje, upis i čitanje.
+# Svi upiti koriste parametre (?) - vrijednosti se nikad ne lijepe u SQL tekst.
+# Svaka funkcija prima "putanja" da bi testovi mogli koristiti privremenu bazu.
+
+import os
+import sqlite3
+
+PUTANJA_BAZE = os.path.join("podaci", "solarcheck.db")
+PUTANJA_SEME = os.path.join(os.path.dirname(__file__), "sema.sql")
+
+
+def otvori_konekciju(putanja=PUTANJA_BAZE):
+    """Otvara konekciju; redovi se mogu čitati po nazivu kolone (red['lokacija'])."""
+    folder = os.path.dirname(putanja)
+    if folder:
+        os.makedirs(folder, exist_ok=True)
+    kon = sqlite3.connect(putanja)
+    kon.row_factory = sqlite3.Row
+    kon.execute("PRAGMA foreign_keys = ON")  # SQLite ih inače ne provjerava
+    return kon
+
+
+def kreiraj_bazu(putanja=PUTANJA_BAZE):
+    """Pravi tabele iz sema.sql (ako već ne postoje)."""
+    with open(PUTANJA_SEME, encoding="utf-8") as fajl:
+        sema = fajl.read()
+    kon = otvori_konekciju(putanja)
+    try:
+        kon.executescript(sema)
+    finally:
+        kon.close()
+
+
+def sacuvaj_preuzimanje(izvor, lokacija, lat, lon, tilt, azimuth, preuzeto_utc,
+                        uspjesno, poruka_greske=None, broj_zapisa=0,
+                        putanja_json=None, putanja=PUTANJA_BAZE):
+    """Upisuje jedno preuzimanje (uspjelo ili ne) i vraća njegov id."""
+    kon = otvori_konekciju(putanja)
+    try:
+        with kon:  # "with" automatski radi commit (ili rollback pri grešci)
+            kursor = kon.execute(
+                """INSERT INTO preuzimanja
+                   (izvor, lokacija, lat, lon, tilt, azimuth, preuzeto_utc,
+                    uspjesno, poruka_greske, broj_zapisa, putanja_json)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (izvor, lokacija, lat, lon, tilt, azimuth, preuzeto_utc,
+                 1 if uspjesno else 0, poruka_greske, broj_zapisa, putanja_json),
+            )
+        return kursor.lastrowid
+    finally:
+        kon.close()
+
+
+def sacuvaj_satne_podatke(preuzimanje_id, lokacija, satni, vrsta_podatka,
+                          putanja=PUTANJA_BAZE):
+    """Upisuje satne podatke iz API odgovora ('hourly' dio). Vraća broj upisanih redova."""
+    if vrsta_podatka not in ("prognoza", "istorijski"):
+        raise ValueError("vrsta_podatka mora biti 'prognoza' ili 'istorijski'.")
+
+    vremena = satni["time"]
+    prazno = [None] * len(vremena)  # ako neko polje nije traženo od API-ja
+
+    redovi = []
+    for i in range(len(vremena)):
+        redovi.append((
+            preuzimanje_id,
+            lokacija,
+            vremena[i],
+            satni.get("shortwave_radiation", prazno)[i],
+            satni.get("global_tilted_irradiance", prazno)[i],
+            satni.get("temperature_2m", prazno)[i],
+            satni.get("cloud_cover", prazno)[i],
+            satni.get("wind_speed_10m", prazno)[i],
+            vrsta_podatka,
+        ))
+
+    kon = otvori_konekciju(putanja)
+    try:
+        with kon:  # svi redovi u jednoj transakciji: ili svi ili nijedan
+            kon.executemany(
+                """INSERT INTO satni_podaci
+                   (preuzimanje_id, lokacija, vrijeme, zracenje_horizontalno,
+                    zracenje_nagnuto, temperatura, oblacnost, vjetar, vrsta_podatka)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                redovi,
+            )
+        return len(redovi)
+    finally:
+        kon.close()
+
+
+def procitaj_posljednje_preuzimanje(lokacija, putanja=PUTANJA_BAZE):
+    """Vraća posljednje preuzimanje za lokaciju (kao dict) ili None."""
+    kon = otvori_konekciju(putanja)
+    try:
+        red = kon.execute(
+            "SELECT * FROM preuzimanja WHERE lokacija = ? ORDER BY id DESC LIMIT 1",
+            (lokacija,),
+        ).fetchone()
+        return dict(red) if red else None
+    finally:
+        kon.close()
+
+
+def procitaj_satne_podatke(lokacija, od, do, putanja=PUTANJA_BAZE):
+    """Vraća satne podatke za lokaciju od datuma 'od' do datuma 'do' (uključivo).
+
+    Datumi se zadaju kao 'GGGG-MM-DD', npr. procitaj_satne_podatke('Podgorica', '2026-12-04', '2026-12-05').
+    """
+    kon = otvori_konekciju(putanja)
+    try:
+        redovi = kon.execute(
+            """SELECT * FROM satni_podaci
+               WHERE lokacija = ? AND vrijeme >= ? AND vrijeme <= ?
+               ORDER BY vrijeme, id""",
+            (lokacija, od, do + "T23:59"),
+        ).fetchall()
+        return [dict(red) for red in redovi]
+    finally:
+        kon.close()
