@@ -1,0 +1,82 @@
+{% extends 'osnova.html' %}
+{% block naslov %}Praćenje rada i alarm{% endblock %}
+
+{% block sadrzaj %}
+<header class="zaglavlje-stranice">
+    <div class="nadnaslov">
+        <svg viewBox="0 0 22 12" fill="none" aria-hidden="true"><path d="M1 6H20M20 6L15.5 1.5M20 6L15.5 10.5" stroke="#E5A91A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>Nakon ugradnje</span>
+    </div>
+    <h1 class="naslov-srednji">Praćenje rada panela</h1>
+    <p class="podnaslov">Uporedite izmjerenu dnevnu proizvodnju sa očekivanom. Ako je proizvodnja manja za više od {{ prag }} %, dobijate upozorenje.</p>
+</header>
+
+<div class="sadrzaj">
+    <section class="kartica" aria-labelledby="naslovFormaPracenje">
+        <h2 id="naslovFormaPracenje" class="samo-citac">Podaci o postojećem sistemu</h2>
+        <form id="formaPracenje" class="forma" novalidate>
+            {% include 'dijelovi/polja_sistema.html' %}
+            <div class="polje">
+                <label for="datum">Datum</label>
+                <input id="datum" name="datum" type="date" required>
+                <small>danas ili jedan od narednih/prethodnih dana sa podacima</small>
+            </div>
+            <div class="polje">
+                <label for="izmjereno">Izmjerena proizvodnja tog dana (kWh)</label>
+                <input id="izmjereno" name="izmjereno_kwh" type="text" autocomplete="off" inputmode="decimal" placeholder="npr. sa invertora">
+            </div>
+            <div class="polje polje-dugme">
+                <button type="submit" class="dugme dugme-puna-sirina" data-nacin="izmjereno">Uporedi sa očekivanom <span class="strelica" aria-hidden="true">→</span></button>
+            </div>
+            <div class="forma-dugmad">
+                <div class="simulacija">
+                    <div class="polje">
+                        <label for="gubitak">Simulirani gubitak (%)</label>
+                        <input id="gubitak" name="simuliraj_gubitak" type="text" autocomplete="off" value="30" inputmode="numeric">
+                    </div>
+                    <button type="submit" class="dugme dugme-zlatno" data-nacin="simulacija">Simuliraj gubitak</button>
+                </div>
+                <p class="mali-tekst" style="max-width:420px">Simulacija služi za testiranje alarma kad nemate izmjerenu vrijednost. Simulirana vrijednost <strong>nije stvarno mjerenje</strong>.</p>
+            </div>
+        </form>
+    </section>
+
+    <div id="porukaPracenje" role="alert" aria-live="assertive"></div>
+
+    <section id="rezultatiPracenje" class="kartica skriveno" aria-labelledby="naslovRezultat">
+        <div class="kartica-naslov">
+            <div>
+                <h2 id="naslovRezultat">Očekivano i izmjereno</h2>
+                <p class="sivi-tekst" id="opisPracenje"></p>
+            </div>
+            <span id="izvorPracenje"></span>
+        </div>
+
+        <div class="tri-polja">
+            <div class="polje-rezultat">
+                <p>Očekivana proizvodnja</p>
+                <strong class="brojevi" id="ocekivanoKwh">–</strong>
+                <span class="oznaka oznaka-procjena">Procjena</span>
+            </div>
+            <div class="polje-rezultat">
+                <p id="izmjerenoNaslov">Izmjerena proizvodnja</p>
+                <strong class="brojevi" id="izmjerenoKwh">–</strong>
+                <span id="izmjerenoOznaka" class="oznaka"></span>
+            </div>
+            <div class="polje-rezultat zlatno">
+                <p>Odstupanje · prag {{ prag }} %</p>
+                <strong class="brojevi" id="odstupanje">–</strong>
+                <span class="oznaka oznaka-procjena">Procjena</span>
+            </div>
+        </div>
+
+        <!-- ALARM: tekstualni status (ne samo boja) -->
+        <div id="alarmStatus" class="alarm-status" role="status" aria-live="polite"></div>
+        <div id="upozorenjePracenje"></div>
+        <p class="mali-tekst" style="margin-top:12px" id="napomenaPracenje">
+            Očekivana proizvodnja je procjena iz meteoroloških podataka (model), ne iz fizičkog senzora.
+            Upozorenje ne potvrđuje kvar. Sva vremena su prikazana u zimskom vremenu (UTC+1).
+        </p>
+    </section>
+</div>
+{% endblock %}

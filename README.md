@@ -115,4 +115,18 @@ preuzimanja), `procjena` (naš proračun), `simulirano` (nije stvarno mjerenje).
 Neispravan unos vraća HTTP 400 sa porukom. Za položaj panela kojeg nema u bazi podaci se
 preuzimaju jednom; ako API tada ne radi, prikazuju se podaci za 30°/jug uz napomenu.
 
+## Web interfejs
+
+Interfejs je prototip iz `prototip/` (original se ne mijenja) povezan sa Flaskom:
+`templates/` (HTML stranice), `static/css/stil.css` (Tailwind prepisan u običan CSS),
+`static/js/app.js` (poziva API rute iznad i crta grafikone običnim JavaScript-om, bez biblioteka).
+
+| Stranica | Adresa | Podaci iz rute |
+|---|---|---|
+| Početna | `/` | `/api/status` (status preuzimanja), `/api/prognoza` (trenutna temperatura) |
+| Analiza isplativosti | `/analiza` | `/api/procjena` (KPI kartice, mjesečni i satni grafikon), `/api/prognoza` (7 dana) |
+| Praćenje rada i alarm | `/pracenje` | `/api/pracenje` (očekivano, izmjereno/simulirano, alarm) |
+
+Sva vremena su prikazana u zimskom vremenu (UTC+1).
+
 > Projekat se gradi fazu po fazu; neki od fajlova iznad još ne postoje.

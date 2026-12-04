@@ -1,0 +1,31 @@
+{# Zajednička polja forme: lokacija, snaga, nagib, orijentacija (Analiza i Praćenje).
+   Opcije dolaze iz config.py preko app.py. Nagib i orijentacija su fiksne opcije (dogovor iz CLAUDE.md). #}
+<div class="polje">
+    <label for="lokacija">Lokacija</label>
+    <select id="lokacija" name="lokacija" required>
+        {% for naziv in lokacije %}
+        <option value="{{ naziv }}" {{ 'selected' if naziv == 'Podgorica' }}>{{ naziv }}</option>
+        {% endfor %}
+    </select>
+</div>
+<div class="polje">
+    <label for="snaga">Snaga sistema (kWp)</label>
+    <input id="snaga" name="snaga_kwp" type="text" autocomplete="off" value="5" required inputmode="decimal">
+    <small>npr. 10 panela × 500 W = 5 kWp</small>
+</div>
+<div class="polje">
+    <label for="tilt">Nagib panela</label>
+    <select id="tilt" name="tilt">
+        {% for n in nagibi %}
+        <option value="{{ n }}" {{ 'selected' if n == 30 }}>{{ n }}°{{ ' (ravno)' if n == 0 }}</option>
+        {% endfor %}
+    </select>
+</div>
+<div class="polje">
+    <label for="orijentacija">Orijentacija panela</label>
+    <select id="orijentacija" name="orijentacija">
+        {% for o in orijentacije %}
+        <option value="{{ o }}" {{ 'selected' if o == 'jug' }}>{{ o }}</option>
+        {% endfor %}
+    </select>
+</div>

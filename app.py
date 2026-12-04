@@ -2,7 +2,7 @@
 # Podaci se čitaju iz BAZE. API se poziva samo kad za izabrani položaj panela
 # podataka još nema (dogovor iz CLAUDE.md, "Otvorena pitanja / odluke").
 #
-# Pokretanje: python app.py   ->  http://127.0.0.1:5000/api/lokacije
+# Pokretanje: python app.py   ->  http://127.0.0.1:5000
 #
 # Oznake podataka u odgovorima:
 #   meteoroloski - stvarni podaci iz Open-Meteo API-ja (izvor + period + vrijeme preuzimanja)
@@ -11,10 +11,10 @@
 
 from datetime import date, datetime, timedelta, timezone
 
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify, request, render_template
 
 from config import (LOKACIJE, NAGIBI, ORIJENTACIJE, PR, UDIO_DIREKTNE_POTROSNJE,
-                    GODINA_PROCJENE, PROGNOZA_STARA_NAKON_H)
+                    GODINA_PROCJENE, PROGNOZA_STARA_NAKON_H, PRAG_ALARMA)
 from baza.baza import (PUTANJA_BAZE, kreiraj_bazu, procitaj_satne_podatke,
                        broj_satnih_zapisa, procitaj_posljednje_preuzimanje,
                        procitaj_preuzimanje)
@@ -87,6 +87,12 @@ def obezbijedi_prognozu(lokacija, tilt, azimuth):
     return REZERVNI_TILT, REZERVNI_AZIMUTH, napomena
 
 
+def citljivo_vrijeme(iso_utc):
+    """'2026-12-04T10:39:17+00:00' -> '04.12.2026. 11:39 (UTC+1)' - zimsko vrijeme, kao ostatak aplikacije."""
+    t = datetime.fromisoformat(iso_utc) + timedelta(hours=1)
+    return t.strftime("%d.%m.%Y. %H:%M") + " (UTC+1)"
+
+
 def upozorenje_o_starosti(lokacija, preuzeto_utc):
     """Upozorenje ako posljednje osvježavanje nije uspjelo ili su podaci stari."""
     posljednje = procitaj_posljednje_preuzimanje(lokacija, izvor=IZVOR_PROGNOZA, putanja=baza())
@@ -94,13 +100,37 @@ def upozorenje_o_starosti(lokacija, preuzeto_utc):
 
     if posljednje and not posljednje["uspjesno"]:
         return (f"Posljednje osvježavanje podataka nije uspjelo. Prikazani su posljednji "
-                f"sačuvani podaci, preuzeti {preuzeto_utc} (UTC).")
+                f"sačuvani podaci, preuzeti {citljivo_vrijeme(preuzeto_utc)}.")
     if starost_h > PROGNOZA_STARA_NAKON_H:
-        return f"Podaci su stari {starost_h:.0f} h (preuzeti {preuzeto_utc} UTC)."
+        return f"Podaci su stari {starost_h:.0f} h (preuzeti {citljivo_vrijeme(preuzeto_utc)})."
     return None
 
 
-# ---------------------------------------------------------------- RUTE
+# ---------------------------------------------------------------- STRANICE (HTML)
+# Stranice su samo "okvir": brojeve JavaScript (static/js/app.js) preuzima sa /api ruta.
+
+def prikazi_stranicu(sablon, stranica):
+    return render_template(sablon, stranica=stranica, lokacije=list(LOKACIJE),
+                           nagibi=NAGIBI, orijentacije=list(ORIJENTACIJE),
+                           godina=GODINA_PROCJENE, prag=PRAG_ALARMA)
+
+
+@app.get("/")
+def pocetna():
+    return prikazi_stranicu("pocetna.html", "pocetna")
+
+
+@app.get("/analiza")
+def analiza():
+    return prikazi_stranicu("analiza.html", "analiza")
+
+
+@app.get("/pracenje")
+def pracenje():
+    return prikazi_stranicu("pracenje.html", "pracenje")
+
+
+# ---------------------------------------------------------------- API RUTE (JSON)
 
 @app.get("/api/lokacije")
 def api_lokacije():
@@ -134,7 +164,7 @@ def api_status():
     }
     if not posljednje["uspjesno"]:
         odgovor["upozorenje"] = ("Posljednje preuzimanje nije uspjelo. "
-                                 + (f"Posljednji ispravni podaci su od {uspjesno['preuzeto_utc']} (UTC)."
+                                 + (f"Posljednji ispravni podaci su od {citljivo_vrijeme(uspjesno['preuzeto_utc'])}."
                                     if uspjesno else "Ispravnih podataka još nema."))
     return jsonify(odgovor)
 
@@ -142,7 +172,7 @@ def api_status():
 @app.get("/api/prognoza")
 def api_prognoza():
     lokacija = provjeri_lokaciju(request.args.get("lokacija"))
-    snaga = procitaj_broj(request.args.get("snaga"), "snaga", 0.1, 100)
+    snaga = procitaj_broj(request.args.get("snaga"), "Snaga sistema (kWp)", 0.1, 100)
     tilt = provjeri_nagib(request.args.get("tilt", 30))
     azimuth = provjeri_orijentaciju(request.args.get("orijentacija", "jug"))
 
@@ -192,12 +222,12 @@ def api_procjena():
         return greska("Zahtjev mora biti JSON objekat.", 400)
 
     lokacija = provjeri_lokaciju(podaci.get("lokacija"))
-    snaga = procitaj_broj(podaci.get("snaga_kwp"), "snaga_kwp", 0.1, 100)
+    snaga = procitaj_broj(podaci.get("snaga_kwp"), "Snaga sistema (kWp)", 0.1, 100)
     tilt = provjeri_nagib(podaci.get("tilt", 30))
     azimuth = provjeri_orijentaciju(podaci.get("orijentacija", "jug"))
-    potrosnja = procitaj_broj(podaci.get("godisnja_potrosnja_kwh"), "godisnja_potrosnja_kwh", 1, 100000)
-    cijena_kwh = procitaj_broj(podaci.get("cijena_kwh"), "cijena_kwh", 0.01, 2)
-    cijena_sistema = procitaj_broj(podaci.get("cijena_sistema"), "cijena_sistema", 100, 1000000)
+    potrosnja = procitaj_broj(podaci.get("godisnja_potrosnja_kwh"), "Godišnja potrošnja (kWh)", 1, 100000)
+    cijena_kwh = procitaj_broj(podaci.get("cijena_kwh"), "Cijena struje (€/kWh)", 0.01, 2)
+    cijena_sistema = procitaj_broj(podaci.get("cijena_sistema"), "Cijena sistema (€)", 100, 1000000)
 
     pocetak, kraj = f"{GODINA_PROCJENE}-01-01", f"{GODINA_PROCJENE}-12-31"
     napomena = None
@@ -253,7 +283,7 @@ def api_pracenje():
         return greska("Zahtjev mora biti JSON objekat.", 400)
 
     lokacija = provjeri_lokaciju(podaci.get("lokacija"))
-    snaga = procitaj_broj(podaci.get("snaga_kwp"), "snaga_kwp", 0.1, 100)
+    snaga = procitaj_broj(podaci.get("snaga_kwp"), "Snaga sistema (kWp)", 0.1, 100)
     tilt = provjeri_nagib(podaci.get("tilt", 30))
     azimuth = provjeri_orijentaciju(podaci.get("orijentacija", "jug"))
     datum = provjeri_datum(podaci.get("datum"))
@@ -283,10 +313,10 @@ def api_pracenje():
     ocekivano = sum(sat["kwh"] for sat in proizvodnja_po_satima(satni, snaga, PR))
 
     if ima_simulaciju:
-        gubitak = procitaj_broj(podaci.get("simuliraj_gubitak"), "simuliraj_gubitak", 0, 100)
+        gubitak = procitaj_broj(podaci.get("simuliraj_gubitak"), "Simulirani gubitak (%)", 0, 100)
         izmjereno = simuliraj_izmjereno(ocekivano, gubitak)
     else:
-        kwh = procitaj_broj(podaci.get("izmjereno_kwh"), "izmjereno_kwh", 0, snaga * 24)
+        kwh = procitaj_broj(podaci.get("izmjereno_kwh"), "Izmjerena proizvodnja (kWh)", 0, snaga * 24)
         izmjereno = {"kwh": kwh, "vrsta": "uneseno",
                      "napomena": "Vrijednost koju je unio korisnik."}
 

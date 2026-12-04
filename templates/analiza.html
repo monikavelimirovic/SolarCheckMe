@@ -1,0 +1,153 @@
+{% extends 'osnova.html' %}
+{% block naslov %}Analiza isplativosti{% endblock %}
+
+{% block sadrzaj %}
+<header class="zaglavlje-stranice">
+    <div class="nadnaslov">
+        <svg viewBox="0 0 22 12" fill="none" aria-hidden="true"><path d="M1 6H20M20 6L15.5 1.5M20 6L15.5 10.5" stroke="#E5A91A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>Prije ugradnje</span>
+    </div>
+    <h1 class="naslov-srednji">Da li se solarni paneli isplate?</h1>
+    <p class="podnaslov">Unesite podatke o sistemu i domaćinstvu. Procjena se računa iz stvarnih satnih meteoroloških podataka za {{ godina }}. godinu.</p>
+</header>
+
+<div class="sadrzaj">
+    <!-- FORMA -->
+    <section class="kartica" aria-labelledby="naslovForma">
+        <h2 id="naslovForma" class="samo-citac">Podaci o sistemu</h2>
+        <form id="formaAnaliza" class="forma" novalidate>
+            {% include 'dijelovi/polja_sistema.html' %}
+            <div class="polje">
+                <label for="potrosnja">Godišnja potrošnja (kWh)</label>
+                <input id="potrosnja" name="godisnja_potrosnja_kwh" type="text" autocomplete="off" value="6000" required inputmode="numeric">
+                <small>zbir sa računa za struju za 12 mjeseci</small>
+            </div>
+            <div class="polje">
+                <label for="cijenaKwh">Cijena struje (€/kWh)</label>
+                <input id="cijenaKwh" name="cijena_kwh" type="text" autocomplete="off" value="0.10" required inputmode="decimal">
+            </div>
+            <div class="polje">
+                <label for="cijenaSistema">Cijena sistema (€)</label>
+                <input id="cijenaSistema" name="cijena_sistema" type="text" autocomplete="off" value="5000" required inputmode="numeric">
+            </div>
+            <div class="polje polje-dugme">
+                <button type="submit" class="dugme dugme-puna-sirina">Izračunaj procjenu <span class="strelica" aria-hidden="true">→</span></button>
+            </div>
+        </form>
+    </section>
+
+    <div id="porukaAnaliza" role="alert" aria-live="assertive"></div>
+    <p id="ucitavanjeAnaliza" class="ucitavanje skriveno" role="status">Računam procjenu… (prvi put za novi položaj panela podaci se preuzimaju, to traje par sekundi)</p>
+
+    <!-- REZULTATI (prikazuju se nakon odgovora sa /api/procjena) -->
+    <div id="rezultatiAnaliza" class="skriveno">
+        <div class="info-red">
+            <span id="opisSistema"></span>
+            <span id="izvorIstorija"></span>
+        </div>
+
+        <section class="pokazatelji" aria-label="Ključni pokazatelji (procjena)" style="margin-top:14px">
+            <div class="pokazatelj">
+                <div class="pokazatelj-ikona"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 21c.5-4.5 2.5-8 7-10"/><path stroke-linecap="round" stroke-linejoin="round" d="M9 18c6.218 0 10.5-3.288 11-12V4h-4.014c-9 0-11.986 4-12 9 0 1 0 3 2 5h3z"/></svg></div>
+                <div>
+                    <div class="pokazatelj-vrijednost brojevi"><span id="kpiProizvodnja">–</span> <span class="jedinica">kWh</span></div>
+                    <div class="pokazatelj-opis">Godišnja proizvodnja</div>
+                    <span class="oznaka oznaka-procjena">Procjena</span>
+                </div>
+            </div>
+            <div class="pokazatelj">
+                <div class="pokazatelj-ikona"><svg fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4.5 13.5H11.5L10.5 22L19.5 10.5H12.5L13 2Z"/></svg></div>
+                <div>
+                    <div class="pokazatelj-vrijednost brojevi"><span id="kpiOdnos">–</span> <span class="jedinica">%</span></div>
+                    <div class="pokazatelj-opis">Odnos proizvodnje i potrošnje</div>
+                    <span class="oznaka oznaka-procjena">Procjena</span>
+                </div>
+            </div>
+            <div class="pokazatelj">
+                <div class="pokazatelj-ikona"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path stroke-linecap="round" stroke-linejoin="round" d="M3 3v5h5"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 7v5l3 2"/></svg></div>
+                <div>
+                    <div class="pokazatelj-vrijednost brojevi"><span id="kpiPovrat">–</span> <span class="jedinica">godina</span></div>
+                    <div class="pokazatelj-opis">Okvirni povrat investicije</div>
+                    <span class="oznaka oznaka-procjena">Procjena</span>
+                </div>
+            </div>
+            <div class="pokazatelj">
+                <div class="pokazatelj-ikona zlatna"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="10" cy="7" rx="6" ry="2.6"/><path d="M4 7v4.5c0 1.44 2.69 2.6 6 2.6s6-1.16 6-2.6V7"/><path d="M4 11.5V16c0 1.44 2.69 2.6 6 2.6 1.2 0 2.32-.15 3.26-.41"/><circle cx="17.5" cy="15.5" r="3.5" fill="#FDF5DF"/><path stroke-linecap="round" d="M17.5 14v3"/></svg></div>
+                <div>
+                    <div class="pokazatelj-vrijednost brojevi"><span id="kpiUsteda">–</span> <span class="jedinica">€</span></div>
+                    <div class="pokazatelj-opis">Procijenjena godišnja ušteda</div>
+                    <span class="oznaka oznaka-procjena">Procjena</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Mjesečni grafikon + preporuka -->
+        <section class="dvije-kolone" style="margin-top:24px">
+            <div class="kartica">
+                <div class="kartica-naslov">
+                    <h2><span class="kartica-ikona"><svg fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="13" width="3.5" height="7" rx="1"/><rect x="10.25" y="7" width="3.5" height="13" rx="1"/><rect x="16.5" y="10" width="3.5" height="10" rx="1"/></svg></span>Mjesečna proizvodnja</h2>
+                    <div class="sivi-tekst">Ukupno: <strong class="brojevi" id="ukupnoMjesecno" style="color:var(--tamna)">–</strong></div>
+                </div>
+                <span class="oznaka oznaka-procjena">Procjena iz meteoroloških podataka za {{ godina }}.</span>
+                <div class="grafikon" id="grafikonMjeseci" role="img" aria-label="Stubičasti grafikon mjesečne proizvodnje"></div>
+            </div>
+
+            <div class="preporuka">
+                <svg class="preporuka-listovi" viewBox="0 0 180 180" fill="none" aria-hidden="true">
+                    <path d="M168 12C125 22 96 54 92 94C132 90 162 58 168 12Z" fill="#7D9E3F"/>
+                    <path d="M168 12C140 42 115 68 92 94" stroke="#53721E" stroke-width="1.5"/>
+                    <path d="M118 4C84 18 64 46 66 78C98 72 118 42 118 4Z" fill="#9BB760"/>
+                    <path d="M174 68C144 74 124 96 122 124C150 120 170 96 174 68Z" fill="#8EAD52"/>
+                </svg>
+                <div>
+                    <div class="preporuka-oznaka">
+                        <i><svg fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 8C8 10 5.9 16.17 3.82 21.34L5.71 22l1-2.3A4.49 4.49 0 0 0 8 20C19 20 22 3 22 3c-1 2-8 2.25-13 3.25S2 11.5 2 13.5s1.75 3.75 1.75 3.75C7 8 17 8 17 8Z"/></svg></i>
+                        <span>Preporuka</span>
+                    </div>
+                    <h3 id="preporukaNaslov">–</h3>
+                    <p id="preporukaTekst"></p>
+                </div>
+                <a href="#analiza-sati" class="dugme dugme-puna-sirina">Detaljna analiza <span class="strelica" aria-hidden="true">→</span></a>
+            </div>
+        </section>
+
+        <!-- Prosjek po satima -->
+        <section id="analiza-sati" class="kartica" style="margin-top:24px">
+            <div class="kartica-naslov">
+                <div>
+                    <h2>Prosječna proizvodnja po satima</h2>
+                    <p class="sivi-tekst" id="satiPodnaslov"></p>
+                </div>
+                <span class="brojevi" style="font-weight:600;font-size:14px" id="satiMaksimum"></span>
+            </div>
+            <span class="oznaka oznaka-procjena">Procjena</span>
+            <div id="grafikonSati"></div>
+        </section>
+
+        <!-- Prognoza 7 dana -->
+        <section class="kartica" style="margin-top:24px" aria-labelledby="naslovPrognoza">
+            <div class="kartica-naslov">
+                <div>
+                    <h2 id="naslovPrognoza">Očekivana proizvodnja narednih 7 dana</h2>
+                    <p class="sivi-tekst">Prema vremenskoj prognozi za izabranu lokaciju i položaj panela</p>
+                </div>
+                <span id="izvorPrognoza"></span>
+            </div>
+            <div id="porukaPrognoza"></div>
+            <span class="oznaka oznaka-procjena">Procjena iz meteorološke prognoze</span>
+            <div class="grafikon" id="grafikonPrognoza" role="img" aria-label="Očekivana dnevna proizvodnja narednih 7 dana"></div>
+        </section>
+
+        <!-- Pretpostavke -->
+        <section id="isplativost" class="kartica" style="margin-top:24px">
+            <h2>Pretpostavke finansijske procjene</h2>
+            <p class="sivi-tekst" style="margin-top:12px;color:var(--tekst)" id="pretpostavke"></p>
+            <p class="mali-tekst" style="margin-top:8px">
+                Okvirna procjena bez subvencija, prodaje viška i troškova održavanja.
+                Ušteda = min(proizvodnja × udio direktne potrošnje, potrošnja) × cijena kWh.
+                Sva vremena su prikazana u zimskom vremenu (UTC+1).
+            </p>
+        </section>
+    </div>
+</div>
+{% endblock %}

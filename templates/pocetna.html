@@ -1,0 +1,91 @@
+{% extends 'osnova.html' %}
+{% block naslov %}Početna{% endblock %}
+
+{% block sadrzaj %}
+<section class="hero">
+    <div class="hero-slika" aria-hidden="true">{% include 'dijelovi/kuca.html' %}</div>
+
+    <div class="hero-unutra">
+        <!-- Gore desno: lokacija + trenutno vrijeme (iz /api/prognoza) -->
+        <div class="pilovi">
+            <div class="pill">
+                <svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21s-6-5.33-6-10a6 6 0 1112 0c0 4.67-6 10-6 10z"/><circle cx="12" cy="11" r="2"/></svg>
+                <label for="lokacijaPocetna" class="samo-citac">Lokacija</label>
+                <select id="lokacijaPocetna">
+                    {% for naziv in lokacije %}
+                    <option value="{{ naziv }}" {{ 'selected' if naziv == 'Podgorica' }}>{{ naziv }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="pill pill-vrijeme" id="trenutnoVrijeme" title="Meteorološki podatak (Open-Meteo)">
+                <svg viewBox="0 0 28 28" fill="none" aria-hidden="true">
+                    <circle cx="12" cy="11" r="4.5" fill="#FDE68A" stroke="#E5A91A" stroke-width="1.8"/>
+                    <path d="M12 3.5V5M12 17V18.5M4.5 11H6M18 11H19.5M6.7 5.7L7.8 6.8M16.2 15.2L17.3 16.3M17.3 5.7L16.2 6.8M6.7 16.3L7.8 15.2" stroke="#E5A91A" stroke-width="1.7" stroke-linecap="round"/>
+                    <path d="M12.5 21.5H21C22.933 21.5 24.5 19.933 24.5 18C24.5 16.21 23.156 14.734 21.422 14.525C20.89 12.502 19.048 11 16.85 11C14.227 11 12.1 13.127 12.1 15.75C12.1 15.96 12.114 16.167 12.14 16.37C10.92 16.71 10 17.83 10 19.167C10 20.455 11.12 21.5 12.5 21.5Z" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.5" stroke-linejoin="round"/>
+                </svg>
+                <div>
+                    <strong class="brojevi" id="temperatura">–</strong>
+                    <small id="temperaturaVrijeme">učitavanje…</small>
+                </div>
+            </div>
+        </div>
+
+        <div class="hero-tekst">
+            <div class="nadnaslov">
+                <svg viewBox="0 0 22 12" fill="none" aria-hidden="true"><path d="M1 6H20M20 6L15.5 1.5M20 6L15.5 10.5" stroke="#E5A91A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span>Pametna solarna rješenja za Crnu Goru</span>
+            </div>
+            <h1 class="naslov-veliki">Procjena, praćenje i optimizacija solarne proizvodnje</h1>
+            <p class="podnaslov">
+                Iskoristite solarni potencijal Crne Gore uz pouzdane podatke, pametnu analizu i održiva rješenja.
+            </p>
+            <div class="dugmad">
+                <a href="{{ url_for('analiza') }}" class="dugme">Planiram ugradnju <span class="strelica" aria-hidden="true">→</span></a>
+                <a href="{{ url_for('pracenje') }}" class="dugme dugme-svijetlo">Već imam panele <span class="strelica" aria-hidden="true">→</span></a>
+            </div>
+        </div>
+    </div>
+</section>
+
+<div class="sadrzaj">
+    <!-- Status posljednjeg ažuriranja (iz /api/status) -->
+    <section class="kartica" aria-labelledby="naslovStatus">
+        <div class="kartica-naslov">
+            <h2 id="naslovStatus">Status meteoroloških podataka</h2>
+            <span class="oznaka oznaka-meteo">Meteorološki podatak · Open-Meteo</span>
+        </div>
+        <div id="statusPodataka" class="status-red" role="status" aria-live="polite">
+            <span class="ucitavanje">Učitavanje statusa…</span>
+        </div>
+    </section>
+
+    <!-- Šta aplikacija radi -->
+    <section class="tri-kartice" aria-label="Kako aplikacija radi">
+        <div class="kartica korak">
+            <div class="korak-broj">01 · PRIJE UGRADNJE</div>
+            <h3>Da li se paneli isplate?</h3>
+            <p>Izaberite grad, snagu, nagib i orijentaciju panela, unesite potrošnju i troškove. Dobijate procjenu godišnje proizvodnje, uštede i perioda povrata.</p>
+        </div>
+        <div class="kartica korak">
+            <div class="korak-broj">02 · NAKON UGRADNJE</div>
+            <h3>Da li sistem radi kako treba?</h3>
+            <p>Unesite izmjerenu dnevnu proizvodnju. Aplikacija je upoređuje sa očekivanom i upozorava ako je manja za više od 20 %.</p>
+        </div>
+        <div class="kartica korak">
+            <div class="korak-broj">03 · PODACI</div>
+            <h3>Odakle su brojevi?</h3>
+            <p>Sami preuzimamo i čuvamo meteorološke podatke i računamo rezultate. Svaka brojka je označena:</p>
+            <p class="legenda" style="margin-top:10px">
+                <span class="oznaka oznaka-meteo">Meteorološki podatak</span>
+                <span class="oznaka oznaka-procjena">Procjena</span>
+                <span class="oznaka oznaka-sim">Simulirano</span>
+            </p>
+        </div>
+    </section>
+
+    <p class="podnozje">
+        Sva vremena su prikazana u zimskom vremenu (UTC+1). Meteorološki podaci: Open-Meteo (prognoza i ERA5 arhiva).
+        Studentski projekat (UDG FIST, Savremene tehnologije); nije finansiran niti odobren od EU.
+    </p>
+</div>
+{% endblock %}

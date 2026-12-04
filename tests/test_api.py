@@ -199,3 +199,10 @@ def test_pracenje_nema_podataka_za_datum(klijent):
     odgovor = klijent.post("/api/pracenje", json={
         "lokacija": "Podgorica", "snaga_kwp": 5, "datum": "2024-01-01", "izmjereno_kwh": 5})
     assert odgovor.status_code == 404
+
+
+def test_poruka_greske_razumljiva_korisniku(klijent):
+    greska = klijent.post("/api/procjena", json={**PROCJENA, "snaga_kwp": 500}).get_json()["greska"]
+    assert greska == "Polje „Snaga sistema (kWp)“ mora biti između 0,1 i 100."
+    greska = klijent.post("/api/procjena", json={**PROCJENA, "cijena_kwh": "skupo"}).get_json()["greska"]
+    assert "mora biti broj" in greska and "cijena_kwh" not in greska
