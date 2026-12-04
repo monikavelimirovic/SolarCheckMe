@@ -19,6 +19,10 @@ LOKACIJE = {
 # Performance ratio — udio energije koji ostane nakon gubitaka (invertor, kablovi, temperatura...).
 PR = 0.80
 
+# PRETPOSTAVKA (procjena): koliki dio proizvedene energije domaćinstvo direktno potroši.
+# Ostatak ide u mrežu i u našem jednostavnom modelu ne donosi uštedu.
+UDIO_DIREKTNE_POTROSNJE = 0.70
+
 # Alarm se pali ako je proizvodnja manja od očekivane za više od ovoliko procenata.
 PRAG_ALARMA = 20
 

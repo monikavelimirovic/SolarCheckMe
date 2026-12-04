@@ -3,3 +3,4 @@ __pycache__/
 podaci/sirovi/
 podaci/*.db
 .pytest_cache/
+podaci/arhiva/

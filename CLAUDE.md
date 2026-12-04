@@ -84,7 +84,10 @@ Alarm ako je `D > 20 %` **i** `E_ocekivano > 0`.
 
 **Finansije (godišnje):**
 - odnos proizvodnje i potrošnje = godišnja proizvodnja / godišnja potrošnja × 100 %
-- godišnja ušteda = min(proizvodnja, potrošnja) × cijena kWh (jednostavan model; jasno označiti kao procjenu)
+- godišnja ušteda = min(proizvodnja × UDIO_DIREKTNE_POTROSNJE, potrošnja) × cijena kWh
+  - `UDIO_DIREKTNE_POTROSNJE = 0.70` (u `config.py`) je **pretpostavka**: dio proizvodnje koji domaćinstvo direktno potroši; višak predat mreži u ovom modelu ne donosi uštedu.
+  - Rezultat je **procjena** (jednostavan model) i tako se označava u bazi, API-ju i interfejsu.
+  - Provjera iz prezentacije: 6.818,75 kWh, potrošnja 6.000 kWh, 0,10 €/kWh → **477,31 €**.
 - period povrata = cijena sistema / godišnja ušteda
 
 Referentni rezultat iz prezentacije za provjeru (Podgorica, 2025, 5 kWp): oko **6.818,75 kWh** godišnje, 8.760 satnih zapisa. Ako naš kod da bitno drugačiji broj za iste ulaze — istraži zašto prije nego nastaviš.
