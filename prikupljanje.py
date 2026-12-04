@@ -1,6 +1,6 @@
 # Preuzimanje prognoze, čuvanje sirovog odgovora i upis u bazu.
 # Faza 1: preuzimanje (kolektor/open_meteo.py) i provjera (kolektor/validacija.py),
-#         sirovi zapis u podaci/sirovi/ ({izvor, lokacija, lat, lon, preuzeto_utc, odgovor}).
+#         sirovi zapis u podaci/sirovi/ ({izvor, lokacija, lat, lon, tilt, azimuth, preuzeto_utc, odgovor}).
 # Faza 2: svako preuzimanje (i neuspjelo) se upisuje u bazu, satni podaci takođe.
 
 import json
@@ -50,7 +50,9 @@ def prikupi(lokacija, tilt=30, azimuth=0, dana=7, putanja_baze=PUTANJA_BAZE):
         return {"uspjesno": False, "broj_zapisa": 0, "poruka_greske": poruka}
 
     # 2. ČUVANJE SIROVOG ODGOVORA (i kad nije ispravan - korisno za provjeru)
+    # tilt i azimuth čuvamo jer ih API ne vraća u odgovoru, a od njih zavisi nagnuto zračenje
     zapis = {"izvor": IZVOR, "lokacija": lokacija, "lat": lat, "lon": lon,
+             "tilt": tilt, "azimuth": azimuth,
              "preuzeto_utc": preuzeto_utc, "odgovor": odgovor}
     putanja_json = sacuvaj_json(zapis, lokacija)
 
@@ -68,7 +70,7 @@ def prikupi(lokacija, tilt=30, azimuth=0, dana=7, putanja_baze=PUTANJA_BAZE):
     preuzimanje_id = sacuvaj_preuzimanje(**opis, uspjesno=True,
                                          broj_zapisa=len(satni["time"]),
                                          putanja_json=putanja_json)
-    broj = sacuvaj_satne_podatke(preuzimanje_id, lokacija, satni, "prognoza",
+    broj = sacuvaj_satne_podatke(preuzimanje_id, lokacija, tilt, azimuth, satni, "prognoza",
                                  putanja=putanja_baze)
 
     return {"uspjesno": True, "broj_zapisa": broj, "poruka_greske": None,

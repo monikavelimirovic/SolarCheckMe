@@ -51,11 +51,17 @@ def sacuvaj_preuzimanje(izvor, lokacija, lat, lon, tilt, azimuth, preuzeto_utc,
         kon.close()
 
 
-def sacuvaj_satne_podatke(preuzimanje_id, lokacija, satni, vrsta_podatka,
+def sacuvaj_satne_podatke(preuzimanje_id, lokacija, tilt, azimuth, satni, vrsta_podatka,
                           putanja=PUTANJA_BAZE):
-    """Upisuje satne podatke iz API odgovora ('hourly' dio). Vraća broj upisanih redova."""
+    """Upisuje satne podatke iz API odgovora ('hourly' dio). Vraća broj obrađenih sati.
+
+    Ako sat već postoji (ista lokacija, vrijeme, vrsta, tilt, azimuth), stare vrijednosti
+    se PREPISUJU novim - za svaki sat čuvamo samo najnoviju vrijednost.
+    """
     if vrsta_podatka not in ("prognoza", "istorijski"):
         raise ValueError("vrsta_podatka mora biti 'prognoza' ili 'istorijski'.")
+    if tilt is None or azimuth is None:
+        raise ValueError("tilt i azimuth su obavezni.")
 
     vremena = satni["time"]
     prazno = [None] * len(vremena)  # ako neko polje nije traženo od API-ja
@@ -66,6 +72,8 @@ def sacuvaj_satne_podatke(preuzimanje_id, lokacija, satni, vrsta_podatka,
             preuzimanje_id,
             lokacija,
             vremena[i],
+            tilt,
+            azimuth,
             satni.get("shortwave_radiation", prazno)[i],
             satni.get("global_tilted_irradiance", prazno)[i],
             satni.get("temperature_2m", prazno)[i],
@@ -79,9 +87,17 @@ def sacuvaj_satne_podatke(preuzimanje_id, lokacija, satni, vrsta_podatka,
         with kon:  # svi redovi u jednoj transakciji: ili svi ili nijedan
             kon.executemany(
                 """INSERT INTO satni_podaci
-                   (preuzimanje_id, lokacija, vrijeme, zracenje_horizontalno,
+                   (preuzimanje_id, lokacija, vrijeme, tilt, azimuth, zracenje_horizontalno,
                     zracenje_nagnuto, temperatura, oblacnost, vjetar, vrsta_podatka)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                   ON CONFLICT (lokacija, vrijeme, vrsta_podatka, tilt, azimuth)
+                   DO UPDATE SET
+                       preuzimanje_id        = excluded.preuzimanje_id,
+                       zracenje_horizontalno = excluded.zracenje_horizontalno,
+                       zracenje_nagnuto      = excluded.zracenje_nagnuto,
+                       temperatura           = excluded.temperatura,
+                       oblacnost             = excluded.oblacnost,
+                       vjetar                = excluded.vjetar""",
                 redovi,
             )
         return len(redovi)

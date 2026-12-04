@@ -18,17 +18,24 @@ CREATE TABLE IF NOT EXISTS preuzimanja (
 );
 
 -- Satni meteorološki podaci iz API odgovora.
+-- Za svaki sat čuvamo SAMO NAJNOVIJU vrijednost (vidi UNIQUE ispod i upsert u baza.py).
 CREATE TABLE IF NOT EXISTS satni_podaci (
     id                    INTEGER PRIMARY KEY,
-    preuzimanje_id        INTEGER REFERENCES preuzimanja(id),
-    lokacija              TEXT,
-    vrijeme               TEXT,  -- lokalno vrijeme podatka (Europe/Podgorica), npr. '2026-12-04T12:00'
+    preuzimanje_id        INTEGER REFERENCES preuzimanja(id),  -- iz kog preuzimanja je vrijednost
+    lokacija              TEXT NOT NULL,
+    vrijeme               TEXT NOT NULL,  -- lokalno vrijeme podatka (Europe/Podgorica), npr. '2026-12-04T12:00'
+    tilt                  REAL NOT NULL,  -- nagib za koji važi zracenje_nagnuto
+    azimuth               REAL NOT NULL,  -- orijentacija za koju važi zracenje_nagnuto
     zracenje_horizontalno REAL,  -- shortwave_radiation, W/m²
     zracenje_nagnuto      REAL,  -- global_tilted_irradiance, W/m²
     temperatura           REAL,  -- temperature_2m, °C
     oblacnost             REAL,  -- cloud_cover, %
     vjetar                REAL,  -- wind_speed_10m, km/h
-    vrsta_podatka         TEXT   -- 'prognoza' ili 'istorijski'
+    vrsta_podatka         TEXT NOT NULL,  -- 'prognoza' ili 'istorijski'
+
+    -- Jedan red po satu za istu lokaciju, vrstu i položaj panela.
+    -- NOT NULL je bitan: SQLite NULL vrijednosti smatra različitim, pa bi se duplikati provukli.
+    UNIQUE (lokacija, vrijeme, vrsta_podatka, tilt, azimuth)
 );
 
 -- Indeks ubrzava čitanje podataka za jednu lokaciju u nekom periodu.
