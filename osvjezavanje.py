@@ -4,6 +4,7 @@
 #              python osvjezavanje.py --jednom  (jedan krug pa kraj - za testiranje i Task Scheduler)
 # Zaustavljanje: Ctrl+C
 
+import sys
 import argparse
 import time
 from datetime import datetime
@@ -77,4 +78,7 @@ def main():
 
 
 if __name__ == "__main__":
+    # Windows bez ovoga ispisuje u cp1252 i padne na slovu "č" kad se izlaz
+    # preusmjeri u fajl ili skriptu pokrene Task Scheduler.
+    sys.stdout.reconfigure(encoding="utf-8")
     main()

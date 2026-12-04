@@ -4,12 +4,13 @@
 #
 # Pokretanje: python preuzmi_istoriju.py   (Podgorica, 2025, 30°/jug)
 
+import sys
 from datetime import date, datetime, timezone
 
 import requests
 
 from config import LOKACIJE, SATNI_PARAMETRI
-from kolektor.open_meteo import preuzmi_istoriju
+from kolektor.open_meteo import preuzmi_istoriju, opis_greske
 from kolektor.validacija import provjeri_odgovor
 from baza.baza import (PUTANJA_BAZE, kreiraj_bazu, sacuvaj_preuzimanje,
                        sacuvaj_satne_podatke, broj_satnih_zapisa, procitaj_satne_podatke)
@@ -46,7 +47,7 @@ def obezbijedi_istoriju(lokacija, pocetak, kraj, tilt=30, azimuth=0,
     try:
         odgovor = preuzmi_istoriju(lat, lon, pocetak, kraj, tilt=tilt, azimuth=azimuth)
     except Exception as greska:
-        poruka = f"Istorijski podaci nisu preuzeti: {greska}"
+        poruka = f"Istorijski podaci nisu preuzeti: {opis_greske(greska)}"
         sacuvaj_preuzimanje(**opis, uspjesno=False, poruka_greske=poruka)
         return {"uspjesno": False, "preuzeto": False, "poruka_greske": poruka,
                 "mrezna_greska": isinstance(greska, requests.RequestException)}
@@ -103,4 +104,7 @@ def main():
 
 
 if __name__ == "__main__":
+    # Windows bez ovoga ispisuje u cp1252 i padne na slovu "č" kad se izlaz
+    # preusmjeri u fajl ili skriptu pokrene Task Scheduler.
+    sys.stdout.reconfigure(encoding="utf-8")
     main()

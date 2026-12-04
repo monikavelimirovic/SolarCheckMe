@@ -3,6 +3,7 @@
 #         sirovi zapis u podaci/sirovi/ ({izvor, lokacija, lat, lon, tilt, azimuth, preuzeto_utc, odgovor}).
 # Faza 2: svako preuzimanje (i neuspjelo) se upisuje u bazu, satni podaci takođe.
 
+import sys
 import json
 import os
 from datetime import datetime, timezone
@@ -10,7 +11,7 @@ from datetime import datetime, timezone
 import requests
 
 from config import LOKACIJE, SATNI_PARAMETRI
-from kolektor.open_meteo import preuzmi_prognozu
+from kolektor.open_meteo import preuzmi_prognozu, opis_greske
 from kolektor.validacija import provjeri_odgovor
 from baza.baza import (PUTANJA_BAZE, kreiraj_bazu, sacuvaj_preuzimanje,
                        sacuvaj_satne_podatke)
@@ -49,7 +50,7 @@ def prikupi(lokacija, tilt=30, azimuth=0, dana=7, putanja_baze=PUTANJA_BAZE):
     try:
         odgovor = preuzmi_prognozu(lat, lon, tilt=tilt, azimuth=azimuth, dana=dana)
     except Exception as greska:
-        poruka = f"Podaci nisu preuzeti: {greska}"
+        poruka = f"Podaci nisu preuzeti: {opis_greske(greska)}"
         sacuvaj_preuzimanje(**opis, uspjesno=False, poruka_greske=poruka)
         # requests.RequestException = greške mreže i HTTP greške servera
         mrezna = isinstance(greska, requests.RequestException)
@@ -108,4 +109,7 @@ def main():
 
 
 if __name__ == "__main__":
+    # Windows bez ovoga ispisuje u cp1252 i padne na slovu "č" kad se izlaz
+    # preusmjeri u fajl ili skriptu pokrene Task Scheduler.
+    sys.stdout.reconfigure(encoding="utf-8")
     main()

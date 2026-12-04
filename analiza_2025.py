@@ -4,6 +4,7 @@
 #
 # Pokretanje: python analiza_2025.py
 
+import sys
 from baza.baza import kreiraj_bazu, procitaj_satne_podatke
 from obrada.proizvodnja import (proizvodnja_po_satima, broj_upozorenja, agregiraj,
                                 prosjek_po_satu)
@@ -67,4 +68,7 @@ def main():
 
 
 if __name__ == "__main__":
+    # Windows bez ovoga ispisuje u cp1252 i padne na slovu "č" kad se izlaz
+    # preusmjeri u fajl ili skriptu pokrene Task Scheduler.
+    sys.stdout.reconfigure(encoding="utf-8")
     main()

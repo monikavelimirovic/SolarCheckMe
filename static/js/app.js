@@ -197,9 +197,11 @@ async function ucitajStatus(lokacija) {
             return;
         }
         const ok = s.status === 'OK';
+        const staro = ok && s.upozorenje;  // uspjelo, ali prije više od 3 h
         const stanje = element('span');
-        stanje.append(element('span', 'status-tacka' + (ok ? '' : ' greska')),
-            element('strong', '', ok ? 'Podaci su ažurni' : 'Posljednje preuzimanje nije uspjelo'));
+        stanje.append(element('span', 'status-tacka' + (ok ? (staro ? ' staro' : '') : ' greska')),
+            element('strong', '', ok ? (staro ? 'Podaci nisu svježi' : 'Podaci su ažurni')
+                                     : 'Posljednje preuzimanje nije uspjelo'));
         kutija.appendChild(stanje);
         if (ok) {
             kutija.append(
@@ -207,6 +209,7 @@ async function ucitajStatus(lokacija) {
                 element('span', '', `Izvor: ${s.izvor}`),
                 element('span', '', `Satnih zapisa: ${s.broj_zapisa}`),
             );
+            if (staro) kutija.appendChild(element('p', 'poruka poruka-upozorenje', s.upozorenje));
         } else {
             kutija.append(
                 element('span', '', `Posljednji pokušaj: ${formatirajPreuzeto(s.preuzeto_utc)}`),

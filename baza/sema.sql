@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS satni_podaci (
     id                    INTEGER PRIMARY KEY,
     preuzimanje_id        INTEGER REFERENCES preuzimanja(id),  -- iz kog preuzimanja je vrijednost
     lokacija              TEXT NOT NULL,
-    vrijeme               TEXT NOT NULL,  -- lokalno vrijeme podatka (Europe/Podgorica), npr. '2026-12-04T12:00'
+    vrijeme               TEXT NOT NULL,  -- zimsko vrijeme UTC+1 cijele godine (vidi u_zimsko_vrijeme), npr. '2026-12-04T12:00'
     tilt                  REAL NOT NULL,  -- nagib za koji važi zracenje_nagnuto
     azimuth               REAL NOT NULL,  -- orijentacija za koju važi zracenje_nagnuto
     zracenje_horizontalno REAL,  -- shortwave_radiation, W/m²

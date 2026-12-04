@@ -1,6 +1,7 @@
 # Kratak pregled sadržaja baze: koliko preuzimanja, posljednje preuzimanje,
 # koliko satnih zapisa po lokaciji.
 
+import sys
 import os
 
 from baza.baza import PUTANJA_BAZE, otvori_konekciju
@@ -45,4 +46,7 @@ def main():
 
 
 if __name__ == "__main__":
+    # Windows bez ovoga ispisuje u cp1252 i padne na slovu "č" kad se izlaz
+    # preusmjeri u fajl ili skriptu pokrene Task Scheduler.
+    sys.stdout.reconfigure(encoding="utf-8")
     main()

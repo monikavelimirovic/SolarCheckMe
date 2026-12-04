@@ -11,21 +11,146 @@ značajno manja od očekivane.
 
 Studentski projekat: Jovana Ljepavić i Monika Velimirović, UDG FIST, predmet Savremene tehnologije.
 
-## Tehnologije
-
-Python, Requests, JSON, SQLite (`sqlite3`), Flask, HTML, CSS, JavaScript, Open-Meteo API.
-`pytest` se koristi samo za testiranje.
-
 ## Pokretanje (Windows, VS Code terminal)
 
 ```
-python -m venv .venv
+python -m venv .venv                      # samo prvi put
 .venv\Scripts\activate
-python -m pip install -r requirements.txt
-python prikupljanje.py
-python -m pytest
-python app.py
+python -m pip install -r requirements.txt # samo prvi put
+python prikupljanje.py                    # prognoza za Podgoricu -> baza
+python preuzmi_istoriju.py                # ERA5 2025 za Podgoricu (samo ako još nije u bazi)
+python -m pytest                          # testovi (internet nije potreban)
+python app.py                             # otvori http://127.0.0.1:5000
 ```
+Za redovno osvježavanje prognoze vidi „Automatsko osvježavanje prognoze“ ispod.
+Ako baza ne postoji, `app.py` je napravi; podaci za izabrani položaj panela preuzimaju se
+pri prvom zahtjevu.
+
+## Arhitektura
+
+```
+            Open-Meteo Forecast API            Open-Meteo Historical API (ERA5)
+                     |                                    |
+                     |  HTTP GET (requests), JSON         |
+                     v                                    v
+   kolektor/open_meteo.py  -->  kolektor/validacija.py  (provjera odgovora)
+                     |
+   prikupljanje.py / preuzmi_istoriju.py / osvjezavanje.py (svakih 60 min)
+          |                                  |
+          v                                  v
+   podaci/sirovi/*.json             baza/baza.py  -->  podaci/solarcheck.db (SQLite)
+   (sirovi odgovori)                (upis, čitanje,      preuzimanja, satni_podaci
+                                     zimsko vrijeme)
+                                             |
+                                             v
+                        obrada/proizvodnja.py, finansije.py, alarm.py
+                        (očekivana energija, ušteda, povrat, odstupanje, simulator)
+                                             |
+                                             v
+                        app.py (Flask)  --  validacija_unosa.py (provjera korisničkog unosa)
+                         |                 \
+              HTML stranice (templates/)    JSON API (/api/...)
+                         |                 /
+                         v                v
+                 Pregledač: static/js/app.js + static/css/stil.css
+                 (Početna -> Analiza -> Praćenje rada -> Alarm)
+```
+
+Tok podataka: kolektor preuzme podatke → provjeri ih → sačuva sirovi JSON i upiše satne
+vrijednosti u bazu → Flask čita bazu, računa (`obrada/`) i vraća JSON → JavaScript prikazuje
+rezultate. Meteorološki podaci se nikad ne upisuju ručno; ako API ne radi, prikazuju se
+posljednji sačuvani podaci uz upozorenje.
+
+Glavni fajlovi:
+
+| Fajl / folder | Uloga |
+|---|---|
+| `config.py` | sve postavke na jednom mjestu: gradovi, PR, prag alarma, URL-ovi, nagibi, orijentacije |
+| `kolektor/` | preuzimanje sa Open-Meteo (`open_meteo.py`) i provjera odgovora (`validacija.py`) |
+| `baza/` | šema (`sema.sql`) i funkcije za upis i čitanje (`baza.py`) |
+| `obrada/` | proračuni: proizvodnja, finansije, alarm i simulator |
+| `prikupljanje.py`, `preuzmi_istoriju.py`, `osvjezavanje.py` | skripte za preuzimanje |
+| `uvezi_sirove.py`, `pregled_baze.py`, `analiza_2025.py` | obnova baze, pregled, provjera rezultata |
+| `app.py`, `validacija_unosa.py` | Flask: stranice, API rute, provjera unosa |
+| `templates/`, `static/` | interfejs (HTML, CSS, JavaScript) |
+| `tests/` | pytest testovi |
+| `prototip/`, `stare_skripte/` | originalni prototip i prve skripte (ne mijenjaju se) |
+
+## Izvori podataka
+
+| Izvor | URL | Za šta |
+|---|---|---|
+| Open-Meteo Forecast API | `https://api.open-meteo.com/v1/forecast` | satna prognoza za 7 dana, osvježava se svakih sat vremena |
+| Open-Meteo Historical Weather API, model ERA5 | `https://archive-api.open-meteo.com/v1/archive` | satni podaci za cijelu 2025. (godišnja procjena) |
+| Korisnički unos | — | lokacija, snaga, nagib, orijentacija, potrošnja, cijene, izmjerena proizvodnja |
+| Simulator (`obrada/alarm.py`) | — | simulirana „izmjerena“ proizvodnja za test alarma (**nije stvarno mjerenje**) |
+
+Satni parametri: `shortwave_radiation` i `global_tilted_irradiance` (W/m²), `temperature_2m` (°C),
+`cloud_cover` (%), `wind_speed_10m` (km/h), uz `tilt`, `azimuth` i `timezone=Europe/Podgorica`.
+Open-Meteo ne traži API ključ. Zračenje je prosjek **prethodnog** sata (vrijednost za 12:00
+važi za 11:00–12:00).
+
+Tri vrste podataka su označene u bazi, API-ju i interfejsu:
+`meteoroloski` (stvarni podaci, sa izvorom, periodom i vremenom preuzimanja),
+`procjena` (naš proračun), `simulirano` (simulator, nije senzor).
+Vrijednost koju korisnik sam unese označena je kao `uneseno`.
+
+## Formule
+
+**Očekivana satna energija** (`obrada/proizvodnja.py`):
+```
+E = P × (G / 1000) × PR × Δt
+```
+`P` instalisana snaga (kWp), `G` zračenje na površinu panela (`global_tilted_irradiance`, W/m²),
+`PR` = 0,80 (performance ratio), `Δt` = 1 h. Dnevna, mjesečna i godišnja vrijednost su zbirovi satnih.
+
+**Odstupanje proizvodnje** (`obrada/alarm.py`, dnevno):
+```
+D = (E_ocekivano − E_izmjereno) / E_ocekivano × 100
+```
+Alarm ako je `D > 20 %` i `E_ocekivano > 0`. Ako je `E_ocekivano = 0`, odstupanje se ne računa.
+
+**Finansije** (`obrada/finansije.py`, godišnje):
+```
+odnos       = proizvodnja / potrošnja × 100 %
+ušteda      = min(proizvodnja × 0,70, potrošnja) × cijena kWh
+povrat      = cijena sistema / ušteda
+```
+0,70 (`UDIO_DIREKTNE_POTROSNJE`) je pretpostavka: dio proizvodnje koji domaćinstvo direktno
+potroši; višak predat mreži u ovom modelu ne donosi uštedu.
+
+**Provjera sa prezentacijom** (Podgorica, 2025, 5 kWp, 30°, jug, potrošnja 6.000 kWh,
+0,10 €/kWh, sistem 5.000 €) — `python analiza_2025.py`:
+
+| Veličina | Prezentacija | Naš kod |
+|---|---|---|
+| Satni zapisi | 8.760 | 8.760 |
+| Godišnja proizvodnja | 6.818,75 kWh | 6.818,75 kWh |
+| Odnos proizvodnje i potrošnje | — | 113,65 % |
+| Godišnja ušteda | 477,31 € | 477,31 € |
+| Period povrata | — | 10,48 godina |
+
+## Tehnologije i gdje se koriste
+
+| Tehnologija | Gdje se u projektu koristi |
+|---|---|
+| Python | sav backend: `kolektor/`, `baza/`, `obrada/`, skripte, `app.py` |
+| Requests | `kolektor/open_meteo.py` (`requests.get` prema Open-Meteo, timeout, obrada grešaka) |
+| JSON | sirovi odgovori u `podaci/sirovi/` (`prikupljanje.py`, `uvezi_sirove.py`); odgovori Flask API-ja (`jsonify`); `fetch` u `static/js/app.js` |
+| SQLite (`sqlite3`) | `baza/sema.sql`, `baza/baza.py` (upis, upsert, čitanje) |
+| Flask | `app.py` (stranice `/`, `/analiza`, `/pracenje` i rute `/api/...`) |
+| HTML | `templates/` (Jinja šabloni nastali iz `prototip/`) |
+| CSS | `static/css/stil.css` |
+| JavaScript | `static/js/app.js` (pozivi API-ja, prikaz, grafikoni u SVG-u i CSS-u) |
+| Open-Meteo | Forecast i Historical (ERA5) API, `config.py` (`URL_PROGNOZA`, `URL_ISTORIJA`) |
+
+Van ove liste:
+- **pytest**: samo za testove (`tests/`), ne ulazi u aplikaciju.
+- **Standardna biblioteka Pythona** (`datetime`, `os`, `json`, `argparse`, `glob`, `math`, `time`):
+  dolazi uz Python, nije posebna tehnologija.
+- **Google Fonts** (fontovi Inter i Plus Jakarta Sans, preuzeti iz prototipa): samo izgled slova.
+  Bez interneta stranica koristi sistemski font i radi normalno.
+- Tailwind CSS iz prototipa je **uklonjen** (prepisan u običan CSS); Chart.js **nije korišćen**.
 
 ## Baza podataka (SQLite)
 
@@ -129,4 +254,46 @@ Interfejs je prototip iz `prototip/` (original se ne mijenja) povezan sa Flaskom
 
 Sva vremena su prikazana u zimskom vremenu (UTC+1).
 
-> Projekat se gradi fazu po fazu; neki od fajlova iznad još ne postoje.
+## Testovi
+
+```
+python -m pytest
+```
+100 testova (`tests/`): provjera API odgovora, upis u bazu i preklapanje prognoza, zimsko
+vrijeme, formule (uključujući 477,31 € iz prezentacije), alarm i granični slučajevi (npr.
+D = 20 %), Flask rute i neispravan unos, stranice (svako polje ima oznaku, nema upisanih
+brojeva iz prototipa). Testovi ne koriste internet: baza je privremena, a Open-Meteo je
+zamijenjen lažnom funkcijom.
+
+## Nefunkcionalni zahtjevi — kako ih provjeravamo
+
+Mjereno 04.12.2026. na laptopu (Windows 11, `python app.py`, 10 ponavljanja svakog zahtjeva).
+
+| Zahtjev | Stanje | Dokaz |
+|---|---|---|
+| **Performanse** (lokalni rezultat do 3 s) | ispunjeno | stranice 0,01–0,02 s; `/api/prognoza` 0,05 s; `/api/procjena` (8.760 sati) 0,29 s; `/api/pracenje` 0,03 s. Najgori slučaj: novi položaj panela, prvo preuzimanje cijele godine ERA5 sa interneta 2,4 s, drugi put iz baze 0,26 s |
+| **Pouzdanost** (isti ulazi → isti rezultati) | ispunjeno | 10 istih zahtjeva = 10 identičnih odgovora (procjena, praćenje, prognoza); rezultat = prezentacija (6.818,75 kWh, 477,31 €); upsert čuva jedan red po satu |
+| **Otpornost** (nema interneta) | ispunjeno | aplikacija pokrenuta bez pristupa internetu: Početna prikazuje „Posljednje preuzimanje nije uspjelo“ i vrijeme posljednjih ispravnih podataka; Analiza i Praćenje rade iz baze uz upozorenje; novi položaj panela → podaci za 30°/jug uz napomenu; kad podataka nema ni u bazi → jasna poruka, bez izmišljenih brojeva. `osvjezavanje.py` bilježi svaki neuspjeh u bazu, pokuša ponovo nakon 10 s i nastavlja sa sljedećim gradom. Ako veza ne uspije za 5 s, odustaje (ne čeka cijeli timeout) |
+| **Upotrebljivost** | ispunjeno | tok ekrana iz prototipa; poruke na našem jeziku sa nazivom polja („Polje „Snaga sistema (kWp)“ mora biti između 0,1 i 100.“); prihvata decimalni zarez; podrazumijevane vrijednosti iz prezentacije; radi i na telefonu (390 px) |
+| **Pristupačnost** | ispunjeno (osnovno) | svako polje ima `<label>` (test); `lang` atribut; vidljiv fokus za tastaturu; alarm je tekst, ne samo boja; `role="status"`/`role="alert"` za čitače ekrana; grafikoni imaju tekstualni opis; kontrast teksta ≥ 4,5 : 1 (WCAG AA); poštuje sistemsko „smanji animacije“ |
+| **Privatnost** | ispunjeno | nema registracije, kolačića ni praćenja; korisnički unos (potrošnja, cijene, izmjerena proizvodnja) se **ne čuva** u bazi, samo se koristi za proračun; nema API ključeva; svaki unos se provjerava na serveru (opseg, tip, dozvoljene vrijednosti), SQL upiti su parametrizovani |
+| **Održavanje** | ispunjeno | postavke u `config.py`; kratki moduli sa običnim funkcijama; komentari na našem jeziku; 100 automatskih testova; sirovi JSON omogućava obnovu baze (`uvezi_sirove.py`) |
+
+## Ograničenja
+
+- **Prognoza i ERA5 nisu fizički senzor.** To su modeli: ERA5 je reanaliza sa mrežom od 0,25° (u Crnoj Gori oko
+  20 × 28 km), a prognoza ima grešku. Ne vide lokalnu sjenu, prašinu, snijeg na panelima ni
+  stvarni kvar. Koordinate gradova su približne (centar grada).
+- **PR = 0,80 je pretpostavka** i ista je za svaki sat. U stvarnosti gubici zavise od
+  temperature panela, invertora, kablova i starosti sistema.
+- **Finansijski model je pojednostavljen:** udio direktne potrošnje 70 % je pretpostavka; višak
+  predat mreži ne donosi uštedu; nema više/niže tarife, rasta cijene struje, održavanja,
+  zamjene invertora, pada snage panela kroz godine ni kamate. Povrat je jednostavan
+  (cijena / godišnja ušteda).
+- **Godišnja procjena koristi samo 2025. godinu**, ne višegodišnji prosjek; druga godina
+  može biti sunčanija ili oblačnija.
+- **„Izmjerena“ proizvodnja** se unosi ručno ili simulira; aplikacija nije povezana sa
+  invertorom. Alarm ne potvrđuje kvar (npr. oblačniji dan od prognoze daje isto odstupanje).
+- **Samo fiksni položaji panela** (nagib 0–40°, pet orijentacija) i 10 gradova.
+- **Vrijeme je UTC+1 cijele godine**; ljeti je prikazani sat za jedan manji od sata na zidu.
+- **Flask razvojni server** (`python app.py`) je za lokalni rad, nije za javni internet.

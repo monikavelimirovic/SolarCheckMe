@@ -12,6 +12,10 @@ import requests
 
 from config import URL_PROGNOZA, URL_ISTORIJA, TIMEZONE, SATNI_PARAMETRI, MODEL_ISTORIJA
 
+# Timeout je par (povezivanje, čitanje) u sekundama. Ako veza sa serverom ne uspije za 5 s,
+# odustajemo odmah - korisnik ne čeka cijeli timeout kad interneta nema.
+TIMEOUT_POVEZIVANJA_S = 5
+
 
 def preuzmi_prognozu(lat, lon, tilt=30, azimuth=0, dana=7):
     """Preuzima satnu prognozu i vraća sirovi JSON odgovor (dict)."""
@@ -29,7 +33,7 @@ def preuzmi_prognozu(lat, lon, tilt=30, azimuth=0, dana=7):
         "timezone": TIMEZONE,
     }
 
-    return posalji_zahtjev(URL_PROGNOZA, parametri, timeout=20)
+    return posalji_zahtjev(URL_PROGNOZA, parametri, timeout=(TIMEOUT_POVEZIVANJA_S, 20))
 
 
 def preuzmi_istoriju(lat, lon, pocetak, kraj, tilt=30, azimuth=0):
@@ -53,8 +57,8 @@ def preuzmi_istoriju(lat, lon, pocetak, kraj, tilt=30, azimuth=0):
         "timezone": TIMEZONE,
     }
 
-    # Cijela godina je veliki odgovor (8.760 sati), zato duži timeout
-    return posalji_zahtjev(URL_ISTORIJA, parametri, timeout=60)
+    # Cijela godina je veliki odgovor (8.760 sati), zato duže vrijeme za čitanje
+    return posalji_zahtjev(URL_ISTORIJA, parametri, timeout=(TIMEOUT_POVEZIVANJA_S, 60))
 
 
 def posalji_zahtjev(url, parametri, timeout):
@@ -69,3 +73,22 @@ def posalji_zahtjev(url, parametri, timeout):
     odgovor.raise_for_status()  # ostale HTTP greške (npr. 500) -> izuzetak
 
     return odgovor.json()
+
+
+def opis_greske(greska):
+    """Kratka, razumljiva poruka o grešci pri preuzimanju (za bazu i ispis).
+
+    Puna poruka biblioteke requests ima stotine znakova (cijeli URL, proxy...),
+    pa je teško pročitati šta se desilo.
+    """
+    # ConnectionError prvo: i "veza nije uspostavljena za 5 s" (ConnectTimeout) je
+    # problem sa vezom, a ne sporog servera.
+    if isinstance(greska, requests.ConnectionError):
+        return "Nema veze sa Open-Meteo serverom (provjerite internet konekciju)."
+    if isinstance(greska, requests.Timeout):
+        return "Open-Meteo nije odgovorio na vrijeme (timeout)."
+    if isinstance(greska, requests.HTTPError):
+        return f"Open-Meteo server je vratio grešku HTTP {greska.response.status_code}."
+    if isinstance(greska, ValueError):
+        return str(greska)  # naše poruke, npr. "Open-Meteo je odbio zahtjev: ..."
+    return f"Neočekivana greška: {type(greska).__name__}: {greska}"

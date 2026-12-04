@@ -5,6 +5,7 @@
 # Pokretanje:  python uvezi_sirove.py            (samo ako baza još ne postoji)
 #              python uvezi_sirove.py --prepisi  (briše postojeću bazu i pravi novu)
 
+import sys
 import argparse
 import glob
 import json
@@ -110,4 +111,7 @@ def main():
 
 
 if __name__ == "__main__":
+    # Windows bez ovoga ispisuje u cp1252 i padne na slovu "č" kad se izlaz
+    # preusmjeri u fajl ili skriptu pokrene Task Scheduler.
+    sys.stdout.reconfigure(encoding="utf-8")
     main()

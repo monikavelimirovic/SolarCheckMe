@@ -9,12 +9,12 @@
 #   procjena     - naši proračuni
 #   simulirano   - simulirana "izmjerena" proizvodnja (NIJE stvarno mjerenje)
 
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 
 from flask import Flask, jsonify, request, render_template
 
 from config import (LOKACIJE, NAGIBI, ORIJENTACIJE, PR, UDIO_DIREKTNE_POTROSNJE,
-                    GODINA_PROCJENE, PROGNOZA_STARA_NAKON_H, PRAG_ALARMA)
+                    GODINA_PROCJENE, PROGNOZA_STARA_NAKON_H, PRAG_ALARMA, ZIMSKI_POMAK_S)
 from baza.baza import (PUTANJA_BAZE, kreiraj_bazu, procitaj_satne_podatke,
                        broj_satnih_zapisa, procitaj_posljednje_preuzimanje,
                        procitaj_preuzimanje)
@@ -49,6 +49,15 @@ def greska(poruka, kod):
     return jsonify({"greska": poruka}), kod
 
 
+def danas_zimsko():
+    """Današnji datum u zimskom vremenu (UTC+1), kao u bazi.
+
+    Ne koristimo date.today(): ono zavisi od sata računara (ljeti UTC+2, ili druga zona),
+    pa bi između 00:00 i 01:00 ljeti "danas" bio drugi dan nego u bazi.
+    """
+    return (datetime.now(timezone.utc) + timedelta(seconds=ZIMSKI_POMAK_S)).date()
+
+
 def naziv_orijentacije(azimuth):
     for naziv, vrijednost in ORIJENTACIJE.items():
         if vrijednost == azimuth:
@@ -74,7 +83,7 @@ def obezbijedi_prognozu(lokacija, tilt, azimuth):
     Vraća (tilt, azimuth, napomena) koji se stvarno koriste. Ako preuzimanje ne uspije,
     prelazi na 30°/jug uz napomenu.
     """
-    danas = date.today().isoformat()
+    danas = danas_zimsko().isoformat()
     if broj_satnih_zapisa(lokacija, danas, danas, "prognoza", tilt, azimuth, putanja=baza()):
         return tilt, azimuth, None
 
@@ -89,7 +98,7 @@ def obezbijedi_prognozu(lokacija, tilt, azimuth):
 
 def citljivo_vrijeme(iso_utc):
     """'2026-12-04T10:39:17+00:00' -> '04.12.2026. 11:39 (UTC+1)' - zimsko vrijeme, kao ostatak aplikacije."""
-    t = datetime.fromisoformat(iso_utc) + timedelta(hours=1)
+    t = datetime.fromisoformat(iso_utc) + timedelta(seconds=ZIMSKI_POMAK_S)
     return t.strftime("%d.%m.%Y. %H:%M") + " (UTC+1)"
 
 
@@ -162,7 +171,10 @@ def api_status():
         "poruka_greske": posljednje["poruka_greske"],
         "posljednje_uspjesno_utc": uspjesno["preuzeto_utc"] if uspjesno else None,
     }
-    if not posljednje["uspjesno"]:
+    if posljednje["uspjesno"]:
+        # Uspjelo, ali možda davno (npr. osvjezavanje.py ne radi) -> upozorenje o starosti
+        odgovor["upozorenje"] = upozorenje_o_starosti(lokacija, posljednje["preuzeto_utc"])
+    else:
         odgovor["upozorenje"] = ("Posljednje preuzimanje nije uspjelo. "
                                  + (f"Posljednji ispravni podaci su od {citljivo_vrijeme(uspjesno['preuzeto_utc'])}."
                                     if uspjesno else "Ispravnih podataka još nema."))
@@ -178,7 +190,7 @@ def api_prognoza():
 
     tilt, azimuth, napomena = obezbijedi_prognozu(lokacija, tilt, azimuth)
 
-    danas = date.today()
+    danas = danas_zimsko()
     satni = procitaj_satne_podatke(lokacija, danas.isoformat(),
                                    (danas + timedelta(days=6)).isoformat(),
                                    "prognoza", tilt, azimuth, putanja=baza())
@@ -293,7 +305,7 @@ def api_pracenje():
     if ima_izmjereno == ima_simulaciju:
         return greska("Unesite ili izmjerenu proizvodnju (izmjereno_kwh) "
                       "ili procenat simuliranog gubitka (simuliraj_gubitak), ne oba.", 400)
-    if ima_izmjereno and datum > date.today().isoformat():
+    if ima_izmjereno and datum > danas_zimsko().isoformat():
         return greska("Izmjerena proizvodnja se ne može unijeti za budući dan.", 400)
 
     # Očekivana proizvodnja za taj dan: prvo prognoza, pa istorijski podaci
@@ -302,7 +314,8 @@ def api_pracenje():
     if not satni:
         satni = procitaj_satne_podatke(lokacija, datum, datum, "istorijski", tilt, azimuth,
                                        putanja=baza())
-    if not satni and date.today().isoformat() <= datum <= (date.today() + timedelta(days=6)).isoformat():
+    danas = danas_zimsko()
+    if not satni and danas.isoformat() <= datum <= (danas + timedelta(days=6)).isoformat():
         tilt, azimuth, napomena = obezbijedi_prognozu(lokacija, tilt, azimuth)
         satni = procitaj_satne_podatke(lokacija, datum, datum, "prognoza", tilt, azimuth,
                                        putanja=baza())
@@ -321,18 +334,24 @@ def api_pracenje():
                      "napomena": "Vrijednost koju je unio korisnik."}
 
     alarm = provjeri_alarm(round(ocekivano, 2), round(izmjereno["kwh"], 2))
-    upozorenje = None
+    izvor = opis_izvora(satni)
+    upozorenja = []
     if len(satni) < 24:
-        upozorenje = (f"Za ovaj dan postoji samo {len(satni)} od 24 sata podataka, "
-                      f"pa je očekivana proizvodnja nepotpuna.")
+        upozorenja.append(f"Za ovaj dan postoji samo {len(satni)} od 24 sata podataka, "
+                          f"pa je očekivana proizvodnja nepotpuna.")
+    # Za današnji i budući dan prognoza treba da je svježa (kao na Analizi i Početnoj)
+    if izvor["izvor"] == IZVOR_PROGNOZA and datum >= danas.isoformat():
+        starost = upozorenje_o_starosti(lokacija, izvor["preuzeto_utc"])
+        if starost:
+            upozorenja.append(starost)
 
     return jsonify({
         "lokacija": lokacija, "datum": datum, "snaga_kwp": snaga, "tilt": tilt,
         "orijentacija": naziv_orijentacije(azimuth),
-        "meteoroloski": opis_izvora(satni),
+        "meteoroloski": izvor,
         "napomena_vrijeme": NAPOMENA_VRIJEME,
         "napomena": napomena,
-        "upozorenje": upozorenje,
+        "upozorenje": " ".join(upozorenja) or None,
         "ocekivano": {"oznaka": "procjena", "kwh": round(ocekivano, 2)},
         "izmjereno": {"oznaka": izmjereno["vrsta"], "kwh": round(izmjereno["kwh"], 2),
                       "napomena": izmjereno["napomena"]},

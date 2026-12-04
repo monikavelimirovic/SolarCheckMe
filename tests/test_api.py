@@ -2,15 +2,15 @@
 # Baza je privremena i puni se malim TESTNIM podacima (nisu meteorološki).
 # Funkcije koje bi zvale Open-Meteo zamijenjene su lažnim: glume da API ne radi.
 
-from datetime import date, timedelta
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
 import app as aplikacija
 from baza.baza import kreiraj_bazu, sacuvaj_preuzimanje, sacuvaj_satne_podatke
 
-DANAS = date.today().isoformat()
-SUTRA = (date.today() + timedelta(days=1)).isoformat()
+DANAS = aplikacija.danas_zimsko().isoformat()  # kao u bazi: zimsko vrijeme (UTC+1)
+SUTRA = (aplikacija.danas_zimsko() + timedelta(days=1)).isoformat()
 
 
 def dan_podataka(datum, zracenje_podne):
@@ -70,6 +70,27 @@ def test_nepostojeca_ruta(klijent):
 def test_status_ok(klijent):
     podaci = klijent.get("/api/status?lokacija=Podgorica").get_json()
     assert podaci["status"] == "OK" and podaci["izvor"] == "Open-Meteo Forecast API"
+
+
+def preuzimanje_prije(sati):
+    """Upiše uspješno preuzimanje prognoze za Podgoricu staro zadati broj sati."""
+    vrijeme = (datetime.now(timezone.utc) - timedelta(hours=sati)).isoformat()
+    sacuvaj_preuzimanje("Open-Meteo Forecast API", "Podgorica", 42.44, 19.26, 30, 0, vrijeme,
+                        True, broj_zapisa=168, putanja=aplikacija.app.config["PUTANJA_BAZE"])
+
+
+def test_status_svjezi_podaci_bez_upozorenja(klijent):
+    preuzimanje_prije(1)
+    podaci = klijent.get("/api/status?lokacija=Podgorica").get_json()
+    assert podaci["status"] == "OK" and podaci["upozorenje"] is None
+
+
+def test_status_stari_podaci_upozorenje(klijent):
+    # Preuzimanje je uspjelo, ali prije 5 h (osvježavanje ne radi) -> korisnik mora znati
+    preuzimanje_prije(5)
+    podaci = klijent.get("/api/status?lokacija=Podgorica").get_json()
+    assert podaci["status"] == "OK"
+    assert podaci["upozorenje"].startswith("Podaci su stari 5 h")
 
 
 def test_status_nepoznata_lokacija(klijent):
@@ -206,3 +227,14 @@ def test_poruka_greske_razumljiva_korisniku(klijent):
     assert greska == "Polje „Snaga sistema (kWp)“ mora biti između 0,1 i 100."
     greska = klijent.post("/api/procjena", json={**PROCJENA, "cijena_kwh": "skupo"}).get_json()["greska"]
     assert "mora biti broj" in greska and "cijena_kwh" not in greska
+
+
+def test_pracenje_upozorava_kad_osvjezavanje_nije_uspjelo(klijent):
+    # Novo preuzimanje prognoze nije uspjelo -> praćenje koristi stare podatke i to kaže
+    sacuvaj_preuzimanje("Open-Meteo Forecast API", "Podgorica", 42.44, 19.26, 30, 0,
+                        "2026-12-04T12:00:00+00:00", False, poruka_greske="Nema veze",
+                        putanja=aplikacija.app.config["PUTANJA_BAZE"])
+    podaci = klijent.post("/api/pracenje", json={
+        "lokacija": "Podgorica", "snaga_kwp": 5, "datum": DANAS, "simuliraj_gubitak": 30}).get_json()
+    assert "osvježavanje podataka nije uspjelo" in podaci["upozorenje"]
+    assert podaci["ocekivano"]["kwh"] == 18.0  # i dalje se računa iz sačuvanih podataka

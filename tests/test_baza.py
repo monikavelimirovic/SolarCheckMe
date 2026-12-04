@@ -60,7 +60,8 @@ def test_neuspjelo_preuzimanje_se_biljezi(tmp_path, monkeypatch):
 
     posljednje = procitaj_posljednje_preuzimanje("Podgorica", putanja=putanja)
     assert posljednje["uspjesno"] == 0
-    assert "nema interneta" in posljednje["poruka_greske"]
+    assert posljednje["poruka_greske"] == ("Podaci nisu preuzeti: Nema veze sa Open-Meteo "
+                                          "serverom (provjerite internet konekciju).")
 
 
 def test_preklapanje_cuva_samo_najnoviju_vrijednost(tmp_path):

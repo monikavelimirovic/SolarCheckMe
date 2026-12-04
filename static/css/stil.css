@@ -252,7 +252,7 @@ a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible
 .grafikon-tijelo { display: flex; align-items: stretch; height: 250px; }
 .y-osa {
     display: flex; flex-direction: column; justify-content: space-between; text-align: right;
-    padding: 0 14px 24px 0; font-size: 11.5px; font-weight: 500; color: #6C7D70;
+    padding: 0 14px 24px 0; font-size: 11.5px; font-weight: 500; color: #5E6F62;
 }
 .y-osa span { line-height: 0; }
 .grafikon-polje { position: relative; flex: 1; display: flex; flex-direction: column; }
@@ -347,6 +347,7 @@ a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible
 .status-red { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; font-size: 14px; }
 .status-tacka { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--maslina); margin-right: 6px; }
 .status-tacka.greska { background: #C0392B; }
+.status-tacka.staro { background: var(--zlatna); }
 
 /* Koraci "Kako radi" */
 .tri-kartice { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
@@ -403,4 +404,9 @@ a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible
 @media (max-width: 767px) {
     .polje-dugme { padding-top: 4px; }
     .simulacija { flex-wrap: wrap; }
+}
+
+/* Pristupačnost: korisnici koji su u sistemu isključili animacije ne dobijaju ni prelaze */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation: none !important; }
 }
