@@ -1,0 +1,141 @@
+# SolarCheck ME — uputstvo za Claude Code
+
+> Ovaj fajl stoji u korijenu projekta (`SolarCheckME/CLAUDE.md`). Claude Code ga čita na početku svake sesije.
+
+## O projektu
+
+SolarCheck ME je web aplikacija za domaćinstva u Crnoj Gori. Rješava dvije potrebe:
+
+1. **Prije ugradnje** — da li se solarni paneli isplate? Korisnik bira lokaciju, unosi snagu panela, nagib, orijentaciju, potrošnju i troškove, a dobija energetsku i finansijsku procjenu.
+2. **Nakon ugradnje** — da li sistem proizvodi koliko bi trebalo? Aplikacija upoređuje očekivanu proizvodnju sa (simuliranom) izmjerenom i daje upozorenje kad je odstupanje preveliko.
+
+Studentski projekat: Jovana Ljepavić i Monika Velimirović, UDG FIST, predmet Savremene tehnologije.
+
+**Centralna vrijednost projekta:** ne pozivamo gotov kalkulator koji vraća broj. Naš sistem SAM preuzima meteorološke podatke, čuva ih, obrađuje i računa rezultate.
+
+## Ko piše kod sa tobom
+
+- Studentkinja IT-a, početni do srednji nivo (HTML, CSS, JavaScript, osnovni React; Python uči kroz ovaj projekat).
+- Kod mora biti takav da ga ona razumije, objasni profesoru i samostalno održava.
+
+## Pravila rada (obavezno)
+
+1. **Radi fazu po fazu.** Ne prelazi na sljedeću fazu dok trenutna ne radi i dok te ne pitam. Na kraju svake faze napiši kratak rezime: šta je urađeno, kako se pokreće, kako se provjerava.
+2. **Jednostavnost ispred elegancije.** Bez nepotrebnih apstrakcija, klasa i dizajn-šablona. Obične funkcije, jasni nazivi, kratki fajlovi.
+3. **Komentari i poruke na crnogorskom (latinica, ijekavica).** Nazivi funkcija i promjenljivih mogu biti na našem jeziku bez kvačica (`preuzmi_prognozu`, `ocekivana_energija`), kao u postojećem kodu.
+4. **Nikad ne izmišljaj meteorološke podatke.** Sve meteorološke vrijednosti dolaze iz stvarnih API odgovora. Ako API ne radi — prikaži grešku i posljednje sačuvane podatke, ne lažne brojeve.
+5. **Tri vrste podataka uvijek su jasno označene** (u bazi, u API-ju i u interfejsu):
+   - `meteoroloski` — stvarni podaci iz API-ja (izvor + period + vrijeme preuzimanja),
+   - `procjena` — naši proračuni,
+   - `simulirano` — simulirana "izmjerena" proizvodnja za testiranje alarma (NIJE stvarni senzor).
+6. **Ne tvrdi da nešto radi dok to nije pokrenuto.** Nakon pisanja koda pokreni ga (ili test) i pokaži stvarni izlaz.
+7. **Objasni prije većih izmjena.** Ako mijenjaš strukturu, bazu ili dodaješ biblioteku — prvo kratko objasni zašto.
+8. **Drži se tehnologija prijavljenih profesoru** (tabela ispod). Ne uvodi nove frameworke, ORM, React, bazu drugog tipa niti dodatne Python biblioteke bez pitanja. SQLite koristi preko ugrađenog modula `sqlite3`.
+9. **Sigurnost i privatnost:** nema API ključeva u kodu (Open-Meteo ih ne traži), čuvamo minimum korisničkih podataka, svaki korisnički unos se validira.
+
+## Tehnologije (prijavljene profesoru)
+
+| Tehnologija | Namjena | Status prije početka rada sa Claude Code-om |
+|---|---|---|
+| Python | Prikupljanje i obrada podataka, algoritmi | Postoje skripte (testirane pri pokretanju) |
+| Requests | Komunikacija sa meteorološkim API-jem | Koristi se u postojećim skriptama |
+| JSON | Razmjena i čuvanje podataka | Koristi se (`json.dump` / `json.load`) |
+| SQLite | Baza podataka | Planirana integracija |
+| Flask | Backend web aplikacije | Planirana integracija |
+| HTML | Struktura korisničkog interfejsa | Postoji interaktivni prototip |
+| CSS | Dizajn aplikacije | Postoji u prototipu |
+| JavaScript | Interaktivnost i dinamički prikaz | Postoji u prototipu |
+| Open-Meteo | Izvor meteoroloških podataka | Forecast i Historical (ERA5) API |
+
+**Dozvoljena pomoćna sredstva** (nisu nove tehnologije aplikacije, pa ih ne treba posebno prijavljivati):
+- `pytest`: samo za testiranje koda, ne ulazi u aplikaciju.
+- Grafikoni: prvo pokušaj običnim JavaScript-om (`<canvas>` ili CSS stubići). Ako je to previše komplikovano, predloži Chart.js preko CDN-a i **pitaj prije nego ga uvedeš**.
+
+**Važno:** posao nije pisanje aplikacije od nule. Treba **nadograditi postojeće Python skripte i povezati postojeći HTML prototip** sa Flask backendom i SQLite bazom. Prototip je trenutno samo vizuelni koncept i nije povezan sa Pythonom. Zadrži njegov izgled i tok ekrana (Početna → Analiza → Praćenje rada → Alarm).
+
+## Izvori podataka
+
+| Izvor | URL | Za šta |
+|---|---|---|
+| Open-Meteo Forecast API | `https://api.open-meteo.com/v1/forecast` | Satna prognoza — redovno osvježavanje (svakih sat vremena) |
+| Open-Meteo Historical Weather API (ERA5) | `https://archive-api.open-meteo.com/v1/archive` | Satni podaci za cijelu 2025. — godišnja procjena (ERA5 kasni oko 5 dana) |
+| Korisnički unos + simulator | — | Lokacija, paneli, potrošnja, troškovi; simulirani kWh za test alarma |
+
+Satni parametri: `shortwave_radiation` (W/m²), `global_tilted_irradiance` (W/m², uz `tilt` i `azimuth`), `temperature_2m` (°C), `cloud_cover` (%), `wind_speed_10m` (km/h). Uvijek šalji `timezone=Europe/Podgorica`.
+
+Napomena o orijentaciji u Open-Meteo: `azimuth` 0 = jug, −90 = istok, 90 = zapad. `tilt` 0 = horizontalno, 90 = vertikalno. U interfejsu korisniku prikazuj riječi (jug, jugoistok...), a u kodu pretvaraj u broj. Prije upotrebe provjeri ovo u zvaničnoj dokumentaciji (open-meteo.com/en/docs).
+
+## Formule (iz prezentacije — koristi tačno ove)
+
+**Očekivana satna energija:**
+```
+E = P × (G / 1000) × PR × Δt
+```
+- `P` — instalisana snaga sistema u kWp
+- `G` — zračenje na površinu panela u W/m² (`global_tilted_irradiance`; ako nije dostupno, `shortwave_radiation` uz jasnu napomenu)
+- `PR` — performance ratio, podrazumijevano 0,80
+- `Δt` — 1 h
+
+**Odstupanje proizvodnje (dnevno):**
+```
+D = (E_ocekivano − E_simulirano) / E_ocekivano × 100
+```
+Alarm ako je `D > 20 %` **i** `E_ocekivano > 0`.
+
+**Finansije (godišnje):**
+- odnos proizvodnje i potrošnje = godišnja proizvodnja / godišnja potrošnja × 100 %
+- godišnja ušteda = min(proizvodnja, potrošnja) × cijena kWh (jednostavan model; jasno označiti kao procjenu)
+- period povrata = cijena sistema / godišnja ušteda
+
+Referentni rezultat iz prezentacije za provjeru (Podgorica, 2025, 5 kWp): oko **6.818,75 kWh** godišnje, 8.760 satnih zapisa. Ako naš kod da bitno drugačiji broj za iste ulaze — istraži zašto prije nego nastaviš.
+
+## Struktura projekta (cilj)
+
+```
+SolarCheckME/
+├── CLAUDE.md
+├── README.md
+├── requirements.txt
+├── config.py                 # lokacije, PR, URL-ovi, interval osvježavanja
+├── prikupljanje.py           # Faza 1 — postojeća skripta (zadržati i dograditi)
+├── stare_skripte/            # postojeće Python skripte, dok se ne prebace u module
+├── prototip/                 # postojeći HTML/CSS/JS prototip, original se ne dira
+├── baza/
+│   ├── __init__.py
+│   ├── sema.sql              # CREATE TABLE naredbe
+│   └── baza.py               # konekcija, upis, čitanje
+├── kolektor/
+│   ├── __init__.py
+│   ├── open_meteo.py         # preuzmi_prognozu(), preuzmi_istoriju()
+│   └── validacija.py         # provjera API odgovora
+├── obrada/
+│   ├── __init__.py
+│   ├── proizvodnja.py        # satna i agregirana proizvodnja
+│   ├── finansije.py          # ušteda, povrat
+│   └── alarm.py              # odstupanje i simulator
+├── osvjezavanje.py           # Faza 3 — automatsko preuzimanje svakog sata
+├── app.py                    # Faza 5 — Flask
+├── templates/                # HTML stranice
+├── static/
+│   ├── css/stil.css
+│   └── js/app.js
+├── podaci/
+│   ├── sirovi/               # sirovi JSON odgovori (ne commitovati)
+│   └── solarcheck.db         # SQLite baza (ne commitovati)
+└── tests/
+    ├── test_validacija.py
+    ├── test_proizvodnja.py
+    ├── test_finansije.py
+    └── test_alarm.py
+```
+
+## Pokretanje (Windows, VS Code terminal)
+
+```
+python -m venv .venv
+.venv\Scripts\activate
+python -m pip install -r requirements.txt
+python prikupljanje.py
+python -m pytest
+python app.py
+```

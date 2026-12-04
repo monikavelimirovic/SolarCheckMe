@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SolarCheck ME — Procjena, praćenje i optimizacija solarne proizvodnje</title>
+    
+    <!-- Google Fonts: Plus Jakarta Sans & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Tailwind Custom Configuration -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Plus Jakarta Sans', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            dark: '#143622',
+                            cta: '#163A24',
+                            ctaHover: '#1E4D30',
+                            olive: '#7A9A3B',
+                            sage: '#EBF3E8',
+                            recBg: '#EEF2E3',
+                            gold: '#E5A91A',
+                            goldSoft: '#FDF5DF',
+                            canvas: '#F7F7F2',
+                            sidebar: '#FAF9F5',
+                            border: '#E8EAE3',
+                        }
+                    },
+                    boxShadow: {
+                        'card': '0 10px 28px -6px rgba(20, 54, 34, 0.055), 0 2px 6px -1px rgba(20, 54, 34, 0.025)',
+                        'card-hover': '0 16px 34px -8px rgba(20, 54, 34, 0.09), 0 4px 12px -2px rgba(20, 54, 34, 0.035)',
+                        'pill': '0 6px 20px -4px rgba(20, 54, 34, 0.07)',
+                        'cta': '0 10px 22px -6px rgba(22, 58, 36, 0.35)',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        html {scroll-behavior:smooth;scroll-padding-top:24px;}
+        body {
+            background-color: #F7F7F2;
+            color: #143622;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Hero pozadina sa mekim prelazom u krem #F7F7F2 pozadinu */
+        .hero-backdrop {
+            background: linear-gradient(180deg, #F7F7F2 0%, #F5F6EF 75%, #F7F7F2 100%);
+        }
+
+        /* Stubičasti grafikon - bogat maslinasto-zeleni gradijent do dna */
+        .chart-bar {
+            background: linear-gradient(180deg, #7D9E3F 0%, #9BB760 55%, #B8CE86 100%);
+            border-radius: 8px 8px 0 0;
+            transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), filter 0.28s ease, background 0.28s ease;
+            transform-origin: bottom;
+        }
+
+        .chart-bar:hover {
+            background: linear-gradient(180deg, #5C7C24 0%, #7F9F40 55%, #A1BA6C 100%);
+            filter: drop-shadow(0 6px 14px rgba(92, 124, 36, 0.22));
+            transform: scaleY(1.025);
+        }
+
+        /* Vrhunac sezone (Jun) */
+        .chart-bar.is-peak {
+            background: linear-gradient(180deg, #436417 0%, #6A8C2E 58%, #91AF55 100%);
+            box-shadow: 0 4px 16px rgba(67, 100, 23, 0.18);
+        }
+
+        .chart-bar.is-peak:hover {
+            background: linear-gradient(180deg, #375411 0%, #5D7E25 58%, #85A34A 100%);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col lg:flex-row overflow-x-hidden selection:bg-brand-olive/20 selection:text-brand-dark">
+
+    <!-- Mobilno zaglavlje -->
+    <header class="lg:hidden flex items-center justify-between px-5 py-3.5 bg-brand-sidebar border-b border-brand-border sticky top-0 z-30">
+        <div class="flex items-center gap-2.5">
+            <div class="w-9 h-7 flex items-center justify-center">
+                <svg viewBox="0 0 72 52" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M18 33C18 23.0589 26.0589 15 36 15C45.9411 15 54 23.0589 54 33" stroke="#E5A91A" stroke-width="3" stroke-linecap="round"/>
+                    <path d="M36 5V10M16 14L20 18M56 14L52 18M8 31H13M59 31H64" stroke="#E5A91A" stroke-width="2.6" stroke-linecap="round"/>
+                    <path d="M25 27H50L45 41H20L25 27Z" fill="#143622"/>
+                    <path d="M33.5 27L28.5 41M41.5 27L36.5 41M22.5 34H47.5" stroke="#FAF9F5" stroke-width="1.6"/>
+                </svg>
+            </div>
+            <span class="font-display font-extrabold text-[18px] tracking-tight text-brand-dark">
+                SolarCheck <span class="text-[#789B32]">ME</span>
+            </span>
+        </div>
+
+        <button id="mobileMenuBtn" type="button" aria-label="Otvori navigaciju" class="p-2.5 rounded-xl bg-white border border-brand-border text-brand-dark shadow-2xs active:scale-95 transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
+            </svg>
+        </button>
+    </header>
+
+    <!-- Mobilni overlay -->
+    <div id="mobileOverlay" class="fixed inset-0 bg-brand-dark/25 backdrop-blur-xs z-30 hidden lg:hidden"></div>
+
+    <!-- 1. LIJEVI SIDEBAR (240px širine, čista linija razdvajanja desno) -->
+    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-40 h-screen w-[240px] shrink-0 bg-brand-sidebar border-r border-brand-border flex flex-col justify-between transition-transform duration-300 -translate-x-full lg:translate-x-0">
+        
+        <!-- Gornji dio: Logo + 6 navigacionih stavki -->
+        <div class="px-4 pt-8 pb-4">
+            <!-- Logo -->
+            <div class="flex flex-col items-center text-center mb-9 select-none">
+                <div class="w-[82px] h-[54px] mb-1.5">
+                    <svg viewBox="0 0 84 56" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <!-- Sunčevi zraci -->
+                        <path d="M42 4V10" stroke="#E5A91A" stroke-width="2.6" stroke-linecap="round"/>
+                        <path d="M23.5 10.5L27.5 14.5" stroke="#E5A91A" stroke-width="2.6" stroke-linecap="round"/>
+                        <path d="M60.5 10.5L56.5 14.5" stroke="#E5A91A" stroke-width="2.6" stroke-linecap="round"/>
+                        <path d="M12.5 24.5L17.5 26.5" stroke="#E5A91A" stroke-width="2.6" stroke-linecap="round"/>
+                        <path d="M71.5 24.5L66.5 26.5" stroke="#E5A91A" stroke-width="2.6" stroke-linecap="round"/>
+                        <!-- Zlatno-žuto sunce (luk) -->
+                        <path d="M21 37C21 25.402 30.402 16 42 16C53.598 16 63 25.402 63 37" stroke="#E5A91A" stroke-width="2.8" stroke-linecap="round"/>
+                        <!-- Tamnozeleni solarni panel -->
+                        <path d="M31 28H61L55 43H25L31 28Z" fill="#143622"/>
+                        <path d="M41 28L35 43M51 28L45 43M28 35.5H58" stroke="#FAF9F5" stroke-width="1.8"/>
+                    </svg>
+                </div>
+                <div class="font-display font-extrabold text-[19.5px] tracking-tight text-brand-dark leading-none">
+                    SolarCheck <span class="text-[#789B32]">ME</span>
+                </div>
+            </div>
+
+            <!-- Navigacija (6 stavki) -->
+            <nav aria-label="Glavna navigacija" class="space-y-1.5">
+                <!-- 1. Početna (aktivno stanje) -->
+                <a href="#pocetna" class="relative flex items-center gap-3 px-4 py-3 rounded-xl bg-brand-goldSoft text-brand-dark font-display font-bold text-[13.5px] transition-colors">
+                    <span class="absolute left-0 top-2.5 bottom-2.5 w-[3.5px] rounded-r-full bg-brand-gold"></span>
+                    <svg class="w-[18px] h-[18px] text-brand-dark shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5.5v-6h-5v6H4a1 1 0 01-1-1v-9.5z"/>
+                    </svg>
+                    <span>Početna</span>
+                </a>
+
+                <!-- 2. Procjena sistema -->
+                <a href="#procjena-sistema" class="flex items-center gap-3 px-4 py-3 rounded-xl text-[#3E5043] hover:bg-brand-sage/60 hover:text-brand-dark font-medium text-[13.5px] transition-colors">
+                    <svg class="w-[18px] h-[18px] text-[#607265] shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                        <rect x="3" y="4" width="18" height="16" rx="2.5"/>
+                        <path d="M3 10h18M9 4v16M15 4v16"/>
+                    </svg>
+                    <span>Procjena sistema</span>
+                </a>
+
+                <!-- 3. Praćenje rada -->
+                <a href="#pracenje-rada" class="flex items-center gap-3 px-4 py-3 rounded-xl text-[#3E5043] hover:bg-brand-sage/60 hover:text-brand-dark font-medium text-[13.5px] transition-colors">
+                    <svg class="w-[18px] h-[18px] text-[#607265] shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 15l5-5 4 4 8-8"/>
+                        <path stroke-linecap="round" d="M3 19h18"/>
+                    </svg>
+                    <span>Praćenje rada</span>
+                </a>
+
+                <!-- 4. Analiza podataka -->
+                <a href="#analiza-podataka" class="flex items-center gap-3 px-4 py-3 rounded-xl text-[#3E5043] hover:bg-brand-sage/60 hover:text-brand-dark font-medium text-[13.5px] transition-colors">
+                    <svg class="w-[18px] h-[18px] text-[#607265] shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 20h16M7 20v-6m5 6V8m5 12v-9"/>
+                    </svg>
+                    <span>Analiza podataka</span>
+                </a>
+
+                <!-- 5. Isplativost -->
+                <a href="#isplativost" class="flex items-center gap-3 px-4 py-3 rounded-xl text-[#3E5043] hover:bg-brand-sage/60 hover:text-brand-dark font-medium text-[13.5px] transition-colors">
+                    <svg class="w-[18px] h-[18px] text-[#607265] shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                        <ellipse cx="12" cy="7" rx="7" ry="3"/>
+                        <path d="M5 7v5c0 1.66 3.13 3 7 3s7-1.34 7-3V7"/>
+                        <path d="M5 12v5c0 1.66 3.13 3 7 3s7-1.34 7-3v-5"/>
+                    </svg>
+                    <span>Isplativost</span>
+                </a>
+
+                <!-- 6. Podešavanja -->
+                <a href="#podesavanja" class="flex items-center gap-3 px-4 py-3 rounded-xl text-[#3E5043] hover:bg-brand-sage/60 hover:text-brand-dark font-medium text-[13.5px] transition-colors">
+                    <svg class="w-[18px] h-[18px] text-[#607265] shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                        <circle cx="12" cy="12" r="3"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/>
+                    </svg>
+                    <span>Podešavanja</span>
+                </a>
+            </nav>
+        </div>
+
+        <!-- Dno sidebara: Blaga dekorativna kriva + EU Green Deal -->
+        <div class="relative px-5 py-6 overflow-hidden">
+            <!-- Suptilna dekorativna kriva pri dnu -->
+            <svg class="absolute -bottom-3 -left-3 w-52 h-28 pointer-events-none opacity-55" viewBox="0 0 210 110" fill="none">
+                <path d="M-25 100C30 42 115 32 195 88" stroke="#E2E8D6" stroke-width="20" stroke-linecap="round"/>
+                <path d="M-15 112C45 64 125 56 205 105" stroke="#EDF1E5" stroke-width="14" stroke-linecap="round"/>
+            </svg>
+
+            <div class="relative z-10 flex items-center gap-3 pt-3.5 border-t border-brand-border/80">
+                <!-- SVG zastava EU -->
+                <div class="w-10 h-7 rounded-[4px] bg-[#003399] flex items-center justify-center shrink-0 shadow-2xs">
+                    <svg viewBox="0 0 36 24" class="w-7 h-5">
+                        <g fill="#FFCC00"><polygon points="18.00,2.75 18.29,3.60 19.19,3.61 18.47,4.15 18.73,5.01 18.00,4.49 17.27,5.01 17.53,4.15 16.81,3.61 17.71,3.60"/><polygon points="22.00,3.82 22.29,4.68 23.19,4.69 22.47,5.22 22.73,6.08 22.00,5.56 21.27,6.08 21.53,5.22 20.81,4.69 21.71,4.68"/><polygon points="24.93,6.75 25.22,7.60 26.12,7.61 25.39,8.15 25.66,9.01 24.93,8.49 24.19,9.01 24.46,8.15 23.74,7.61 24.64,7.60"/><polygon points="26.00,10.75 26.29,11.60 27.19,11.61 26.47,12.15 26.73,13.01 26.00,12.49 25.27,13.01 25.53,12.15 24.81,11.61 25.71,11.60"/><polygon points="24.93,14.75 25.22,15.60 26.12,15.61 25.39,16.15 25.66,17.01 24.93,16.49 24.19,17.01 24.46,16.15 23.74,15.61 24.64,15.60"/><polygon points="22.00,17.68 22.29,18.53 23.19,18.54 22.47,19.08 22.73,19.94 22.00,19.42 21.27,19.94 21.53,19.08 20.81,18.54 21.71,18.53"/><polygon points="18.00,18.75 18.29,19.60 19.19,19.61 18.47,20.15 18.73,21.01 18.00,20.49 17.27,21.01 17.53,20.15 16.81,19.61 17.71,19.60"/><polygon points="14.00,17.68 14.29,18.53 15.19,18.54 14.47,19.08 14.73,19.94 14.00,19.42 13.27,19.94 13.53,19.08 12.81,18.54 13.71,18.53"/><polygon points="11.07,14.75 11.36,15.60 12.26,15.61 11.54,16.15 11.81,17.01 11.07,16.49 10.34,17.01 10.61,16.15 9.88,15.61 10.78,15.60"/><polygon points="10.00,10.75 10.29,11.60 11.19,11.61 10.47,12.15 10.73,13.01 10.00,12.49 9.27,13.01 9.53,12.15 8.81,11.61 9.71,11.60"/><polygon points="11.07,6.75 11.36,7.60 12.26,7.61 11.54,8.15 11.81,9.01 11.07,8.49 10.34,9.01 10.61,8.15 9.88,7.61 10.78,7.60"/><polygon points="14.00,3.82 14.29,4.68 15.19,4.69 14.47,5.22 14.73,6.08 14.00,5.56 13.27,6.08 13.53,5.22 12.81,4.69 13.71,4.68"/></g>
+                    </svg>
+                </div>
+                <div>
+                    <div class="font-display text-[12.5px] font-bold text-brand-dark leading-tight">EU Green Deal</div>
+                    <div class="text-[11px] text-[#5B6B5E] leading-tight mt-0.5">Zelena agenda EU</div><div style="font-size:9px;color:#657365;margin-top:3px">Tematska referenca</div>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- 2. GLAVNI SADRŽAJ DESNO -->
+    <main id="pocetna" class="flex-1 min-w-0 relative">
+        
+        <!-- HERO SEKCIJA -->
+        <section class="hero-backdrop relative pt-6 sm:pt-7 pb-10 px-5 sm:px-8 lg:px-11 overflow-hidden">
+            
+            <!-- Moderna mediteranska kuća sa solarnim panelima, maslinama, čempresima i zlatnim zracima -->
+            <div class="hidden md:block absolute inset-y-0 right-0 w-[68%] lg:w-[64%] pointer-events-none select-none overflow-hidden" aria-hidden="true">
+                <svg viewBox="0 0 920 380" preserveAspectRatio="xMaxYMax slice" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <!-- Topli sunčani sjaj -->
+                        <radialGradient id="medSunGlow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(760 72) rotate(135) scale(360 280)">
+                            <stop offset="0%" stop-color="#FDE68A" stop-opacity="0.72"/>
+                            <stop offset="45%" stop-color="#F6D365" stop-opacity="0.26"/>
+                            <stop offset="100%" stop-color="#F7F7F2" stop-opacity="0"/>
+                        </radialGradient>
+
+                        <!-- Gradijent krova od terakote -->
+                        <linearGradient id="terracottaRoof" x1="470" y1="150" x2="730" y2="215" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#D98A5F"/>
+                            <stop offset="100%" stop-color="#B86B43"/>
+                        </linearGradient>
+
+                        <!-- Gradijent tamnih monokristalnih solarnih panela -->
+                        <linearGradient id="solarPanelGrad" x1="510" y1="154" x2="685" y2="202" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#1E3A5F"/>
+                            <stop offset="50%" stop-color="#152B47"/>
+                            <stop offset="100%" stop-color="#0F1F36"/>
+                        </linearGradient>
+
+                        <!-- Odsjaj sunca na panelima -->
+                        <linearGradient id="panelSheen" x1="515" y1="154" x2="620" y2="202" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.28"/>
+                            <stop offset="60%" stop-color="#FFFFFF" stop-opacity="0.04"/>
+                            <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+                        </linearGradient>
+
+                        <!-- Gradijent mediteranskog kamena -->
+                        <linearGradient id="stoneWall" x1="460" y1="210" x2="460" y2="330" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#EDE7DA"/>
+                            <stop offset="100%" stop-color="#DDD4C3"/>
+                        </linearGradient>
+
+                        <!-- Gradijent udaljenih brda Crne Gore -->
+                        <linearGradient id="distantHills" x1="500" y1="170" x2="500" y2="300" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#CBD8BD" stop-opacity="0.55"/>
+                            <stop offset="100%" stop-color="#E4EAD8" stop-opacity="0.15"/>
+                        </linearGradient>
+
+                        <!-- Zlatna lučna linija -->
+                        <linearGradient id="goldHeroArc" x1="210" y1="320" x2="755" y2="68" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#E5A91A" stop-opacity="0.05"/>
+                            <stop offset="48%" stop-color="#E5A91A" stop-opacity="0.82"/>
+                            <stop offset="100%" stop-color="#E5A91A" stop-opacity="0.18"/>
+                        </linearGradient>
+
+                        <!-- Meko stapanje lijeve i donje ivice u #F7F7F2 -->
+                        <linearGradient id="leftFadeMask" x1="0" y1="0" x2="430" y2="0" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#F7F7F2" stop-opacity="1"/>
+                            <stop offset="52%" stop-color="#F7F7F2" stop-opacity="0.94"/>
+                            <stop offset="100%" stop-color="#F7F7F2" stop-opacity="0"/>
+                        </linearGradient>
+
+                        <linearGradient id="bottomFadeMask" x1="0" y1="305" x2="0" y2="380" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#F7F7F2" stop-opacity="0"/>
+                            <stop offset="100%" stop-color="#F7F7F2" stop-opacity="1"/>
+                        </linearGradient>
+                    </defs>
+
+                    <!-- Toplo zlatno popodnevno sunce i zraci -->
+                    <circle cx="760" cy="72" r="290" fill="url(#medSunGlow)"/>
+                    <circle cx="760" cy="72" r="24" fill="#FDE68A" fill-opacity="0.75"/>
+                    <path d="M760 72L470 195M760 72L540 245M760 72L645 275M760 72L865 245" stroke="#F5C451" stroke-opacity="0.18" stroke-width="18"/>
+
+                    <!-- Zlatna energetska putanja od sunca ka krovu -->
+                    <path d="M210 318C305 162 495 84 752 72" stroke="url(#goldHeroArc)" stroke-width="2.4" stroke-linecap="round"/>
+
+                    <!-- Blaga silueta primorskih brda u daljini -->
+                    <path d="M270 285C350 225 435 215 525 235C615 255 710 195 825 210C875 216 905 232 920 242V350H270V285Z" fill="url(#distantHills)"/>
+
+                    <!-- Čempresi u pozadini (lijevo i desno od vile) -->
+                    <g opacity="0.88">
+                        <!-- Lijevi visoki čempres -->
+                        <path d="M412 298C403 298 401 258 406 210C409 182 413 162 415 154C417 162 421 182 424 210C429 258 427 298 418 298H412Z" fill="#466838"/>
+                        <path d="M415 154C417 162 421 182 424 210C429 258 427 298 418 298H415V154Z" fill="#587D47"/>
+                        <!-- Drugi manji čempres lijevo -->
+                        <path d="M388 302C381 302 380 272 384 236C386 216 389 200 391 194C393 200 396 216 398 236C402 272 401 302 394 302H388Z" fill="#587D47"/>
+
+                        <!-- Desni par čempresa -->
+                        <path d="M846 306C836 306 834 260 840 206C843 176 847 154 849 145C851 154 855 176 858 206C864 260 862 306 852 306H846Z" fill="#3F5F32"/>
+                        <path d="M874 308C866 308 864 272 869 228C872 204 875 186 877 179C879 186 882 204 885 228C890 272 888 308 880 308H874Z" fill="#537743"/>
+                    </g>
+
+                    <!-- MODERNA MEDITERANSKA VILA SA SOLARNIM PANELIMA -->
+                    <g>
+                        <!-- Blaga sjenka objekta na terenu -->
+                        <ellipse cx="645" cy="322" rx="215" ry="14" fill="#143622" fill-opacity="0.08"/>
+
+                        <!-- Lijevo krilo vile (mediteranski tesani kamen) -->
+                        <rect x="448" y="212" width="142" height="106" rx="3" fill="url(#stoneWall)"/>
+                        <!-- Tekstura kamena (suptilne horizontalne fugne) -->
+                        <path d="M448 234H590M448 256H590M448 278H590M448 300H590" stroke="#CFC4B0" stroke-width="1" stroke-opacity="0.55"/>
+                        <path d="M485 212V234M535 212V234M468 234V256M518 234V256M562 234V256M492 256V278M545 256V278" stroke="#CFC4B0" stroke-width="1" stroke-opacity="0.45"/>
+
+                        <!-- Kosi krov lijevog krila (terakota) -->
+                        <path d="M436 213L520 156L602 213H436Z" fill="url(#terracottaRoof)"/>
+                        <path d="M434 214L520 155L604 214" stroke="#9D5430" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+
+                        <!-- Prozor na kamenom dijelu sa drvenim škurama (griljama) -->
+                        <rect x="498" y="242" width="38" height="48" rx="2" fill="#28465C"/>
+                        <rect x="498" y="242" width="38" height="48" rx="2" stroke="#FAF8F3" stroke-width="2.5"/>
+                        <path d="M517 242V290M498 266H536" stroke="#FAF8F3" stroke-width="2"/>
+                        <!-- Zelene mediteranske škure -->
+                        <rect x="484" y="242" width="12" height="48" rx="1.5" fill="#5D7E46"/>
+                        <rect x="538" y="242" width="12" height="48" rx="1.5" fill="#5D7E46"/>
+
+                        <!-- Desno glavno moderno bijelo krilo vile -->
+                        <rect x="582" y="198" width="224" height="120" rx="3" fill="#FAF8F2"/>
+                        <!-- Sjenka ispod strehe -->
+                        <rect x="582" y="198" width="224" height="7" fill="#E3DFD3"/>
+
+                        <!-- Glavni kosi krov sa solarnim panelima -->
+                        <path d="M518 156L722 156L818 202H578L518 156Z" fill="url(#terracottaRoof)"/>
+                        <!-- Streha krova -->
+                        <path d="M576 202H820" stroke="#9D5430" stroke-width="3.5" stroke-linecap="round"/>
+
+                        <!-- INTEGRISANI MONOKRISTALNI SOLARNI PANELI NA KROVU (2 reda po 5 modula) -->
+                        <g>
+                            <!-- Okvir solarnog niza -->
+                            <polygon points="546,161 716,161 786,196 604,196" fill="#0D1B2E" stroke="#CBD5E1" stroke-width="1.5"/>
+                            <!-- Površina ćelija -->
+                            <polygon points="548,162.5 714.5,162.5 782.5,194.5 605.5,194.5" fill="url(#solarPanelGrad)"/>
+                            <!-- Zlatno-bijeli odsjaj sunca na panelima -->
+                            <polygon points="548,162.5 660,162.5 712,194.5 605.5,194.5" fill="url(#panelSheen)"/>
+                            
+                            <!-- Mreža pojedinačnih solarnih modula (horizontalna podjela na 2 reda) -->
+                            <line x1="576" y1="178" x2="748" y2="178" stroke="#6488B4" stroke-width="1.2" stroke-opacity="0.7"/>
+                            <!-- Vertikalne/kose linije između 5 panela -->
+                            <line x1="581" y1="162" x2="640" y2="195" stroke="#6488B4" stroke-width="1.2" stroke-opacity="0.7"/>
+                            <line x1="615" y1="162" x2="676" y2="195" stroke="#6488B4" stroke-width="1.2" stroke-opacity="0.7"/>
+                            <line x1="649" y1="162" x2="712" y2="195" stroke="#6488B4" stroke-width="1.2" stroke-opacity="0.7"/>
+                            <line x1="683" y1="162" x2="748" y2="195" stroke="#6488B4" stroke-width="1.2" stroke-opacity="0.7"/>
+                        </g>
+
+                        <!-- Moderne velike staklene stijene i pergola na bijelom dijelu kuće -->
+                        <rect x="606" y="224" width="76" height="94" rx="2" fill="#234257"/>
+                        <rect x="606" y="224" width="76" height="94" rx="2" stroke="#D5D2C6" stroke-width="2"/>
+                        <!-- Refleksija sunca i zelenila na staklu -->
+                        <polygon points="608,226 644,226 622,316 608,316" fill="#FFFFFF" fill-opacity="0.14"/>
+                        <line x1="644" y1="224" x2="644" y2="318" stroke="#E5E2D7" stroke-width="2"/>
+
+                        <!-- Desna terasa / stakleni otvor -->
+                        <rect x="704" y="224" width="76" height="94" rx="2" fill="#234257"/>
+                        <rect x="704" y="224" width="76" height="94" rx="2" stroke="#D5D2C6" stroke-width="2"/>
+                        <polygon points="706,226 742,226 720,316 706,316" fill="#FFFFFF" fill-opacity="0.14"/>
+                        <line x1="742" y1="224" x2="742" y2="318" stroke="#E5E2D7" stroke-width="2"/>
+
+                        <!-- Drvena pergola iznad prizemlja -->
+                        <rect x="594" y="216" width="204" height="5" rx="1.5" fill="#9E6B43"/>
+                    </g>
+
+                    <!-- MEDITERANSKE MASLINE I ZELENILO U PREDNJEM PLANU -->
+                    <g>
+                        <!-- Blagi zeleni travnjak / suhozid pri dnu -->
+                        <path d="M310 322C430 312 640 310 920 324V380H310V322Z" fill="#DCE5CC" fill-opacity="0.7"/>
+
+                        <!-- Stablo masline lijevo od kuće -->
+                        <path d="M430 322C430 306 426 296 421 286M430 306C436 298 441 292 444 285" stroke="#6E5A47" stroke-width="4.5" stroke-linecap="round"/>
+                        <!-- Srebrno-zelena krošnja masline (karakteristična boja lista masline) -->
+                        <ellipse cx="428" cy="276" rx="34" ry="18" fill="#7D9867"/>
+                        <ellipse cx="412" cy="281" rx="22" ry="13" fill="#8FA879"/>
+                        <ellipse cx="445" cy="280" rx="24" ry="14" fill="#6B8656"/>
+                        <ellipse cx="429" cy="268" rx="24" ry="12" fill="#9AB284"/>
+
+                        <!-- Stablo masline desno ispred kuće -->
+                        <path d="M815 322C815 304 810 292 804 282M815 305C822 296 827 289 831 282" stroke="#6E5A47" stroke-width="5" stroke-linecap="round"/>
+                        <ellipse cx="815" cy="272" rx="38" ry="20" fill="#75905F"/>
+                        <ellipse cx="796" cy="277" rx="24" ry="14" fill="#8BA475"/>
+                        <ellipse cx="834" cy="277" rx="25" ry="14" fill="#647F50"/>
+                        <ellipse cx="816" cy="263" rx="26" ry="13" fill="#98B082"/>
+
+                        <!-- Mediteransko nisko rastinje / lavanda i žbunje uz kameni zid -->
+                        <ellipse cx="468" cy="316" rx="24" ry="10" fill="#6F8F4E"/>
+                        <ellipse cx="492" cy="318" rx="18" ry="8" fill="#84A362"/>
+                        <ellipse cx="786" cy="318" rx="22" ry="9" fill="#6F8F4E"/>
+                    </g>
+
+                    <!-- Meko stapanje lijeve i donje ivice u #F7F7F2 pozadinu -->
+                    <rect x="0" y="0" width="430" height="380" fill="url(#leftFadeMask)"/>
+                    <rect x="0" y="305" width="920" height="75" fill="url(#bottomFadeMask)"/>
+                </svg>
+            </div>
+
+            <div class="max-w-[1220px] mx-auto relative z-10">
+                
+                <!-- Gornji desni ugao: 2 usklađene glassmorphism pill kartice -->
+                <div class="flex flex-wrap items-center justify-end gap-3 mb-6 lg:mb-3">
+                    
+                    <!-- Kartica 1: Lokacija (Podgorica) sa blagim hover dropdownom -->
+                    <div class="relative group">
+                        <button type="button" class="h-11 px-4 rounded-full bg-white/85 hover:bg-white backdrop-blur-md border border-white/95 shadow-pill flex items-center gap-2.5 text-[14px] font-medium text-brand-dark transition-all cursor-pointer">
+                            <svg class="w-4 h-4 text-[#789B32] shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 21s-6-5.33-6-10a6 6 0 1112 0c0 4.67-6 10-6 10z"/>
+                                <circle cx="12" cy="11" r="2"/>
+                            </svg>
+                            <span>Podgorica · demo</span>
+                            <svg class="w-4 h-4 text-[#5C6E60] transition-transform duration-200 group-hover:rotate-180" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/>
+                            </svg>
+                        </button>
+
+                        <!-- Planirane lokacije, vizuelna demonstracija -->
+                        <div class="invisible opacity-0 group-hover:visible group-hover:opacity-100 transition-all duration-200 absolute right-0 mt-2 w-44 rounded-2xl bg-white/95 backdrop-blur-md border border-brand-border shadow-card-hover py-1.5 z-30">
+                            <div class="px-3.5 py-1.5 text-[13px] font-semibold text-brand-dark bg-brand-sage/60 flex items-center justify-between">
+                                <span>Podgorica</span>
+                                <span class="text-[10px] text-[#789B32]">●</span>
+                            </div>
+                            <div class="px-3.5 py-1.5 text-[13px] text-[#4C5E51] hover:bg-brand-sage/40 cursor-pointer">Bar</div>
+                            <div class="px-3.5 py-1.5 text-[13px] text-[#4C5E51] hover:bg-brand-sage/40 cursor-pointer">Budva</div>
+                            <div class="px-3.5 py-1.5 text-[13px] text-[#4C5E51] hover:bg-brand-sage/40 cursor-pointer">Kotor</div>
+                            <div class="px-3.5 py-1.5 text-[13px] text-[#4C5E51] hover:bg-brand-sage/40 cursor-pointer">Nikšić</div>
+                        </div>
+                    </div>
+
+                    <!-- Kartica 2: Vremenska prognoza (10,9°C Djelimično oblačno) -->
+                    <div class="h-11 px-4 rounded-full bg-white/85 backdrop-blur-md border border-white/95 shadow-pill flex items-center gap-3">
+                        <!-- Ikonica sunca sa oblačićem -->
+                        <svg class="w-6 h-6 shrink-0" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <circle cx="12" cy="11" r="4.5" fill="#FDE68A" stroke="#E5A91A" stroke-width="1.8"/>
+                            <path d="M12 3.5V5M12 17V18.5M4.5 11H6M18 11H19.5M6.7 5.7L7.8 6.8M16.2 15.2L17.3 16.3M17.3 5.7L16.2 6.8M6.7 16.3L7.8 15.2" stroke="#E5A91A" stroke-width="1.7" stroke-linecap="round"/>
+                            <path d="M12.5 21.5H21C22.933 21.5 24.5 19.933 24.5 18C24.5 16.21 23.156 14.734 21.422 14.525C20.89 12.502 19.048 11 16.85 11C14.227 11 12.1 13.127 12.1 15.75C12.1 15.96 12.114 16.167 12.14 16.37C10.92 16.71 10 17.83 10 19.167C10 20.455 11.12 21.5 12.5 21.5Z" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.5" stroke-linejoin="round"/>
+                        </svg>
+                        <div class="leading-tight">
+                            <div class="font-display text-[14px] font-bold text-brand-dark tabular-nums">10,9°C</div>
+                            <div class="text-[11px] text-[#556659] font-medium">24.11.2026. · 12h</div>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- Lijeva strana Hero sekcije -->
+                <div class="max-w-[590px] pt-1 pb-2">
+                    <!-- Nadnaslov sa tankom žutom strelicom lijevo -->
+                    <div class="inline-flex items-center gap-2.5 mb-3.5">
+                        <svg class="w-5 h-3 text-brand-gold shrink-0" viewBox="0 0 22 12" fill="none">
+                            <path d="M1 6H20M20 6L15.5 1.5M20 6L15.5 10.5" stroke="#E5A91A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                        <span class="text-[11.5px] sm:text-[12px] font-bold tracking-[0.13em] uppercase text-[#435648]">
+                            PAMETNA SOLARNA RJEŠENJA ZA CRNU GORU
+                        </span>
+                    </div>
+
+                    <!-- Glavni naslov -->
+                    <h1 class="font-display font-extrabold text-[30px] sm:text-[38px] lg:text-[42px] text-brand-dark leading-[1.14] tracking-[-0.02em] mb-4">
+                        Procjena, praćenje i optimizacija solarne proizvodnje
+                    </h1>
+
+                    <!-- Podnaslov -->
+                    <p class="text-[15px] sm:text-[16px] text-[#4C5E51] leading-[1.6] max-w-[495px]">
+                        Iskoristite solarni potencijal Crne Gore uz pouzdane podatke, pametnu analizu i održiva rješenja.
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- GLAVNI DASHBOARD SADRŽAJ -->
+        <div class="max-w-[1220px] mx-auto px-5 sm:px-8 lg:px-11 pb-11 -mt-2 relative z-20 space-y-6">
+
+            <div class="flex flex-wrap justify-between items-center gap-2 text-xs text-[#556659]"><span>DEMONSTRACIONI PROTOTIP · Podgorica · 5 kWp · 10 panela</span><span>Open-Meteo · istorijski podaci 2025.</span></div>
+            <section id="procjena-sistema" aria-label="Ključni pokazatelji" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-5">
+                
+                <!-- Kartica 1: Godišnja proizvodnja -->
+                <div class="bg-white rounded-[18px] p-5 border border-[#ECEEE7] shadow-card hover:shadow-card-hover transition-all duration-300 flex items-center gap-4">
+                    <div class="w-12 h-12 rounded-2xl bg-[#EEF5E6] flex items-center justify-center shrink-0">
+                        <svg class="w-6 h-6 text-[#6E932D]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M5 21c.5-4.5 2.5-8 7-10"/>
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 18c6.218 0 10.5-3.288 11-12V4h-4.014c-9 0-11.986 4-12 9 0 1 0 3 2 5h3z"/>
+                        </svg>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="font-display font-bold text-[22px] sm:text-[23px] text-brand-dark tracking-tight tabular-nums leading-tight">
+                            6.818,75 <span class="text-[16px] font-semibold text-[#3B4F40]">kWh</span>
+                        </div>
+                        <div class="text-[13px] text-[#5C6E60] font-medium mt-1">Godišnja proizvodnja</div>
+                    </div>
+                </div>
+
+                <!-- Kartica 2: Odnos proizvodnje i potrošnje -->
+                <div class="bg-white rounded-[18px] p-5 border border-[#ECEEE7] shadow-card hover:shadow-card-hover transition-all duration-300 flex items-center gap-4">
+                    <div class="w-12 h-12 rounded-2xl bg-[#F3F6E6] flex items-center justify-center shrink-0">
+                        <svg class="w-6 h-6 text-[#789B32]" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M13 2L4.5 13.5H11.5L10.5 22L19.5 10.5H12.5L13 2Z"/>
+                        </svg>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="font-display font-bold text-[22px] sm:text-[23px] text-brand-dark tracking-tight tabular-nums leading-tight">
+                            113,65 <span class="text-[16px] font-semibold text-[#3B4F40]">%</span>
+                        </div>
+                        <div class="text-[13px] text-[#5C6E60] font-medium mt-1">Odnos proizvodnje i potrošnje</div>
+                    </div>
+                </div>
+
+                <!-- Kartica 3: Povrat investicije -->
+                <div class="bg-white rounded-[18px] p-5 border border-[#ECEEE7] shadow-card hover:shadow-card-hover transition-all duration-300 flex items-center gap-4">
+                    <div class="w-12 h-12 rounded-2xl bg-[#EEF5E6] flex items-center justify-center shrink-0">
+                        <svg class="w-6 h-6 text-[#6E932D]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 3v5h5"/>
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 7v5l3 2"/>
+                        </svg>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="font-display font-bold text-[22px] sm:text-[23px] text-brand-dark tracking-tight tabular-nums leading-tight">
+                            10,48 <span class="text-[16px] font-semibold text-[#3B4F40]">godina</span>
+                        </div>
+                        <div class="text-[13px] text-[#5C6E60] font-medium mt-1">Okvirni povrat investicije</div>
+                    </div>
+                </div>
+
+                <!-- Kartica 4: Godišnja ušteda -->
+                <div class="bg-white rounded-[18px] p-5 border border-[#ECEEE7] shadow-card hover:shadow-card-hover transition-all duration-300 flex items-center gap-4">
+                    <div class="w-12 h-12 rounded-2xl bg-brand-goldSoft flex items-center justify-center shrink-0">
+                        <svg class="w-6 h-6 text-brand-gold" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <ellipse cx="10" cy="7" rx="6" ry="2.6"/>
+                            <path d="M4 7v4.5c0 1.44 2.69 2.6 6 2.6s6-1.16 6-2.6V7"/>
+                            <path d="M4 11.5V16c0 1.44 2.69 2.6 6 2.6 1.2 0 2.32-.15 3.26-.41"/>
+                            <circle cx="17.5" cy="15.5" r="3.5" fill="#FDF5DF"/>
+                            <path stroke-linecap="round" d="M17.5 14v3"/>
+                        </svg>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="font-display font-bold text-[22px] sm:text-[23px] text-brand-dark tracking-tight tabular-nums leading-tight">
+                            477,31 <span class="text-[16px] font-semibold text-[#3B4F40]">€</span>
+                        </div>
+                        <div class="text-[13px] text-[#5C6E60] font-medium mt-1">Procijenjena godišnja ušteda</div>
+                    </div>
+                </div>
+
+            </section>
+
+            <!-- 4. DONJI RED (2 KOLONE: ~68% LIJEVO GRAFIKON, ~32% DESNO PREPORUKA) -->
+            <section id="analiza-podataka" class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+                
+                <!-- LIJEVA VELIKA BIJELA KARTICA: Mjesečna proizvodnja (8 od 12 kolona ~ 67%) -->
+                <div class="lg:col-span-8 bg-white rounded-[20px] p-6 sm:p-7 border border-[#ECEEE7] shadow-card flex flex-col justify-between">
+                    
+                    <!-- Header grafikona -->
+                    <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+                        <div class="flex items-center gap-3">
+                            <div class="w-9 h-9 rounded-xl bg-[#EEF5E6] flex items-center justify-center text-[#6E932D]">
+                                <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                                    <rect x="4" y="13" width="3.5" height="7" rx="1"/>
+                                    <rect x="10.25" y="7" width="3.5" height="13" rx="1"/>
+                                    <rect x="16.5" y="10" width="3.5" height="10" rx="1"/>
+                                </svg>
+                            </div>
+                            <h2 class="font-display font-bold text-[19px] sm:text-[20px] text-brand-dark tracking-tight">
+                                Mjesečna proizvodnja
+                            </h2>
+                        </div>
+
+                        <div class="text-[14px] text-[#556659] font-medium">
+                            Ukupno: <strong class="font-display font-bold text-brand-dark tabular-nums ml-1">6.818,75 kWh</strong>
+                        </div>
+                    </div>
+
+                    <!-- Stubičasti grafikon -->
+                    <div class="relative pt-4 pb-1">
+                        <div class="text-[11.5px] font-semibold text-[#647568] mb-2">kWh</div>
+
+                        <div class="flex items-stretch h-[235px] sm:h-[250px]">
+                            <!-- Y-osa -->
+                            <div class="flex flex-col justify-between text-right pr-3.5 text-[11.5px] font-medium text-[#6C7D70] tabular-nums select-none pb-6">
+                                <span>1.000</span>
+                                <span>800</span>
+                                <span>600</span>
+                                <span>400</span>
+                                <span>200</span>
+                                <span>0</span>
+                            </div>
+
+                            <!-- Mreža i stubići -->
+                            <div class="relative flex-1 flex flex-col">
+                                <div class="relative flex-1 border-l border-b border-[#D7DDD0]">
+                                    <!-- Suptilne isprekidane horizontalne linije -->
+                                    <div class="absolute inset-0 flex flex-col justify-between pointer-events-none">
+                                        <div class="border-t border-dashed border-[#E6EBE0] w-full"></div>
+                                        <div class="border-t border-dashed border-[#E6EBE0] w-full"></div>
+                                        <div class="border-t border-dashed border-[#E6EBE0] w-full"></div>
+                                        <div class="border-t border-dashed border-[#E6EBE0] w-full"></div>
+                                        <div class="border-t border-dashed border-[#E6EBE0] w-full"></div>
+                                        <div class="w-full"></div>
+                                    </div>
+
+                                    <!-- 12 mjeseci stubića -->
+                                    <div id="barsContainer" class="relative z-10 h-full grid grid-cols-12 gap-1.5 sm:gap-3 px-1.5 sm:px-3 items-end"></div>
+                                </div>
+
+                                <!-- X-osa oznake mjeseci -->
+                                <div id="monthsLabels" class="grid grid-cols-12 gap-1.5 sm:gap-3 px-1.5 sm:px-3 pt-2.5 text-center text-[11.5px] sm:text-[12px] font-medium text-[#46574A] select-none"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- DESNA KARTICA: Preporuka (4 od 12 kolona ~ 33%) -->
+                <div class="lg:col-span-4 bg-brand-recBg rounded-[20px] p-6 sm:p-7 border border-[#DCE4CE] shadow-card relative overflow-hidden flex flex-col justify-between">
+                    
+                    <!-- Suptilni dekorativni listovi niskog opaciteta u gornjem desnom uglu -->
+                    <svg class="absolute -top-3 -right-3 w-44 h-44 pointer-events-none opacity-25" viewBox="0 0 180 180" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M168 12C125 22 96 54 92 94C132 90 162 58 168 12Z" fill="#7D9E3F"/>
+                        <path d="M168 12C140 42 115 68 92 94" stroke="#53721E" stroke-width="1.5"/>
+                        <path d="M118 4C84 18 64 46 66 78C98 72 118 42 118 4Z" fill="#9BB760"/>
+                        <path d="M174 68C144 74 124 96 122 124C150 120 170 96 174 68Z" fill="#8EAD52"/>
+                    </svg>
+
+                    <div class="relative z-10">
+                        <!-- Ikonica lista + Preporuka -->
+                        <div class="inline-flex items-center gap-2 mb-5">
+                            <div class="w-7 h-7 rounded-lg bg-white/85 flex items-center justify-center shadow-2xs">
+                                <svg class="w-4 h-4 text-[#6E932D]" fill="currentColor" viewBox="0 0 24 24">
+                                    <path d="M17 8C8 10 5.9 16.17 3.82 21.34L5.71 22l1-2.3A4.49 4.49 0 0 0 8 20C19 20 22 3 22 3c-1 2-8 2.25-13 3.25S2 11.5 2 13.5s1.75 3.75 1.75 3.75C7 8 17 8 17 8Z"/>
+                                </svg>
+                            </div>
+                            <span class="font-display text-[13.5px] font-bold text-brand-dark tracking-tight">Preporuka</span>
+                        </div>
+
+                        <!-- Naslov -->
+                        <h3 class="font-display font-extrabold text-[23px] sm:text-[25px] text-brand-dark leading-[1.22] tracking-tight mb-3.5">
+                            Visok energetski potencijal
+                        </h3>
+
+                        <!-- Tekst -->
+                        <p class="text-[14.5px] text-[#3B4E40] leading-[1.6] mb-8">
+                            Procijenjena godišnja proizvodnja premašuje godišnju potrošnju. Stvarna ušteda zavisi od vremena potrošnje i uslova sistema.
+                        </p>
+                    </div>
+
+                    <!-- Glavno solid tamnozeleno CTA dugme na dnu -->
+                    <div class="relative z-10 pt-2">
+                        <a href="#analiza-sati" class="w-full py-3.5 px-6 rounded-full bg-brand-cta hover:bg-brand-ctaHover active:scale-[0.99] text-white font-display font-bold text-[14.5px] shadow-cta transition-all duration-200 flex items-center justify-center gap-2.5 group">
+                            <span>Detaljna analiza</span>
+                            <span aria-hidden="true" class="text-[16px] leading-none transition-transform duration-200 group-hover:translate-x-1">→</span>
+                        </a>
+                    </div>
+                </div>
+
+            </section>
+
+<section id="analiza-sati" class="bg-white rounded-[20px] p-7 border border-brand-border shadow-card">
+<div class="flex flex-wrap justify-between gap-3"><div><h2 class="font-display font-bold text-xl">Prosječna proizvodnja po satima</h2><p class="text-sm text-[#556659] mt-1">8.760 zapisa · 2025. godina</p></div><span class="text-sm font-semibold">Najveća prosječna vrijednost: 2,65 kWh · 12h</span></div>
+<svg viewBox="0 0 720 205" width="100%" role="img" aria-label="Prosječna satna proizvodnja, maksimum u 12 sati" style="margin-top:18px;font:11px Inter,Arial;fill:#556659"><path d="M45 21H690 M45 69H690 M45 117H690 M45 165H690" stroke="#e7ebe3" fill="none"/><text x="20" y="25">3</text><text x="20" y="73">2</text><text x="20" y="121">1</text><text x="20" y="169">0</text><polygon points="45,165 45,165 73,165 101,165 129,165 157,165 185,164.52 213,161.16 241,146.28 269,119.88 297,88.19999999999999 325,60.84 353,43.56 381,37.80000000000001 409,44.52000000000001 437,60.84 465,83.88 493,109.80000000000001 521,137.64 549,155.88 577,163.56 605,165 633,165 661,165 689,165 689,165" fill="#edf2df"/><polyline points="45,165 73,165 101,165 129,165 157,165 185,164.52 213,161.16 241,146.28 269,119.88 297,88.19999999999999 325,60.84 353,43.56 381,37.80000000000001 409,44.52000000000001 437,60.84 465,83.88 493,109.80000000000001 521,137.64 549,155.88 577,163.56 605,165 633,165 661,165 689,165" fill="none" stroke="#638437" stroke-width="3" stroke-linejoin="round"/><circle cx="381" cy="37.8" r="5" fill="#e5a91a"/><text x="45" y="190" text-anchor="middle">00h</text><text x="129" y="190" text-anchor="middle">03h</text><text x="213" y="190" text-anchor="middle">06h</text><text x="297" y="190" text-anchor="middle">09h</text><text x="381" y="190" text-anchor="middle">12h</text><text x="465" y="190" text-anchor="middle">15h</text><text x="549" y="190" text-anchor="middle">18h</text><text x="633" y="190" text-anchor="middle">21h</text></svg></section>
+<section id="pracenje-rada" class="bg-white rounded-[20px] p-7 border border-brand-border shadow-card"><div class="flex flex-wrap justify-between items-start gap-4"><div><h2 class="font-display font-bold text-xl">Praćenje rada panela</h2><p class="text-sm text-[#556659] mt-1">Demonstracija dnevnog alarma · 24.11.2026.</p></div><select id="scenario" aria-label="Scenario simulacije" class="rounded-xl border border-brand-border bg-brand-canvas px-4 py-3 text-sm"><option value="normal">Normalan rad</option><option value="alarm">Smanjena proizvodnja</option></select></div><div class="grid sm:grid-cols-3 gap-4 mt-6"><div class="rounded-xl bg-brand-canvas p-5"><p class="text-sm">Očekivana proizvodnja</p><strong class="text-2xl">18,69 kWh</strong></div><div class="rounded-xl bg-brand-canvas p-5"><p class="text-sm">Simulirana proizvodnja</p><strong id="sim" class="text-2xl">17,75 kWh</strong></div><div class="rounded-xl bg-brand-goldSoft p-5"><p class="text-sm">Odstupanje · prag 20%</p><strong id="diff" class="text-2xl">5%</strong></div></div><div id="alarmStatus" role="status" class="mt-5 p-4 rounded-xl bg-brand-sage font-semibold">✓ Rad u prihvatljivim granicama</div><p class="text-xs mt-3 text-[#556659]">Mjerenja invertera su simulirana. Upozorenje ne potvrđuje fizički kvar.</p></section>
+<section id="isplativost" class="bg-white rounded-[20px] p-7 border border-brand-border shadow-card"><h2 class="font-display font-bold text-xl">Pretpostavke finansijske procjene</h2><p class="mt-3 text-sm">Investicija: 5.000 € · Cijena energije: 0,10 €/kWh · Direktno iskorišćenje: 70% · Godišnja potrošnja: 6.000 kWh.</p><p class="mt-2 text-xs text-[#556659]">Okvirna procjena bez subvencija, prodaje viška i troškova održavanja.</p></section>
+<section id="podesavanja" class="text-xs text-[#556659] pb-4">Testni sistem: 10 × 500 W · nagib 30° · jug · faktor performansi 0,80. Dinamički unos i povezivanje sa Python backendom planirani su za finalnu aplikaciju. Studentski prototip; nije finansiran niti odobren od EU.</section>
+        </div>
+    </main>
+
+    <!-- Čista skripta za generisanje 12 stubića grafikona i mobilni drawer -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const monthlyData = [
+                { month: 'Jan', value: 270.65 },
+                { month: 'Feb', value: 396.71 },
+                { month: 'Mar', value: 517.93 },
+                { month: 'Apr', value: 665.45 },
+                { month: 'Maj', value: 692.85 },
+                { month: 'Jun', value: 893.58, isPeak: true },
+                { month: 'Jul', value: 822.94 },
+                { month: 'Avg', value: 760.31 },
+                { month: 'Sep', value: 674.12 },
+                { month: 'Okt', value: 467.67 },
+                { month: 'Nov', value: 280.95 },
+                { month: 'Dec', value: 375.59 }
+            ];
+
+            const barsContainer = document.getElementById('barsContainer');
+            const monthsLabels = document.getElementById('monthsLabels');
+            const maxScale = 1000;
+
+            monthlyData.forEach((item) => {
+                const heightPercent = (item.value / maxScale) * 100;
+
+                const col = document.createElement('div');
+                col.className = 'relative h-full flex flex-col justify-end items-center group cursor-pointer';
+
+                // Lebdeći tooltip (stalno vidljiv iznad Juna, a na hover iznad ostalih mjeseci)
+                const tooltip = document.createElement('div');
+                tooltip.className = `absolute -top-9 z-20 px-2.5 py-1 rounded-lg bg-brand-dark text-white text-[11px] font-display font-bold tabular-nums whitespace-nowrap shadow-md pointer-events-none transition-all duration-200 ${
+                    item.isPeak
+                        ? 'opacity-100 translate-y-0'
+                        : 'opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0'
+                }`;
+                tooltip.innerHTML = `${item.value.toLocaleString("de-DE", {minimumFractionDigits:2})} kWh<span class="absolute left-1/2 -bottom-1 -translate-x-1/2 w-2 h-2 bg-brand-dark rotate-45"></span>`;
+
+                // Stubić grafikona
+                const bar = document.createElement('div');
+                bar.style.height = `${heightPercent}%`;
+                bar.className = `chart-bar w-full max-w-[30px] ${item.isPeak ? 'is-peak' : ''}`;
+
+                col.appendChild(tooltip);
+                col.appendChild(bar);
+                barsContainer.appendChild(col);
+
+                // Oznaka mjeseca ispod X-ose
+                const label = document.createElement('div');
+                label.textContent = item.month;
+                if (item.isPeak) {
+                    label.className = 'font-bold text-brand-dark';
+                }
+                monthsLabels.appendChild(label);
+            });
+
+            const scenario = document.getElementById('scenario');
+            scenario.addEventListener('change', () => {
+                const alarm = scenario.value === 'alarm';
+                document.getElementById('sim').textContent = alarm ? '13,08 kWh' : '17,75 kWh';
+                document.getElementById('diff').textContent = alarm ? '30%' : '5%';
+                const status = document.getElementById('alarmStatus');
+                status.textContent = alarm ? '⚠ Upozorenje: proizvodnja je 30% manja od očekivane. Provjerite sistem.' : '✓ Rad u prihvatljivim granicama';
+                status.style.background = alarm ? '#FDF0D0' : '#EBF3E8';
+                status.style.color = alarm ? '#855017' : '#143622';
+            });
+            // Mobilni meni
+            const mobileMenuBtn = document.getElementById('mobileMenuBtn');
+            const sidebar = document.getElementById('sidebar');
+            const mobileOverlay = document.getElementById('mobileOverlay');
+
+            if (mobileMenuBtn) {
+                mobileMenuBtn.addEventListener('click', () => {
+                    sidebar.classList.remove('-translate-x-full');
+                    mobileOverlay.classList.remove('hidden');
+                });
+            }
+
+            if (mobileOverlay) {
+                mobileOverlay.addEventListener('click', () => {
+                    sidebar.classList.add('-translate-x-full');
+                    mobileOverlay.classList.add('hidden');
+                });
+            }
+        });
+    </script>
+</body>
+</html>

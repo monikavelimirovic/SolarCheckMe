@@ -1,0 +1,42 @@
+# Podešavanja projekta SolarCheck ME.
+# Sve "magične" vrijednosti držimo na jednom mjestu da ih lako nađemo i promijenimo.
+
+# Gradovi u Crnoj Gori sa koordinatama (geografska širina, dužina).
+# Koordinate su PRIBLIŽNE (centar grada, zaokruženo na 2 decimale).
+LOKACIJE = {
+    "Podgorica":    {"lat": 42.44, "lon": 19.26},
+    "Nikšić":       {"lat": 42.77, "lon": 18.94},
+    "Bar":          {"lat": 42.09, "lon": 19.10},
+    "Budva":        {"lat": 42.29, "lon": 18.84},
+    "Herceg Novi":  {"lat": 42.45, "lon": 18.53},
+    "Pljevlja":     {"lat": 43.36, "lon": 19.36},
+    "Bijelo Polje": {"lat": 43.04, "lon": 19.75},
+    "Cetinje":      {"lat": 42.39, "lon": 18.92},
+    "Ulcinj":       {"lat": 41.93, "lon": 19.22},
+    "Kotor":        {"lat": 42.42, "lon": 18.77},
+}
+
+# Performance ratio — udio energije koji ostane nakon gubitaka (invertor, kablovi, temperatura...).
+PR = 0.80
+
+# Alarm se pali ako je proizvodnja manja od očekivane za više od ovoliko procenata.
+PRAG_ALARMA = 20
+
+# Koliko često (u minutima) preuzimamo novu prognozu.
+INTERVAL_OSVJEZAVANJA_MIN = 60
+
+# Open-Meteo adrese (ne traže API ključ).
+URL_PROGNOZA = "https://api.open-meteo.com/v1/forecast"
+URL_ISTORIJA = "https://archive-api.open-meteo.com/v1/archive"
+
+# Vremenska zona koju uvijek šaljemo API-ju.
+TIMEZONE = "Europe/Podgorica"
+
+# Satni parametri koje tražimo od API-ja.
+SATNI_PARAMETRI = [
+    "shortwave_radiation",
+    "global_tilted_irradiance",
+    "temperature_2m",
+    "cloud_cover",
+    "wind_speed_10m",
+]
