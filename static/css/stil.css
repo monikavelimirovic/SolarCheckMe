@@ -354,15 +354,20 @@ main { flex: 1; padding: var(--razmak-6) 0 var(--razmak-8); }
 .hero-slika svg { width: 100%; height: 100%; display: block; }
 .soli-pozdrav { display: flex; align-items: center; gap: var(--razmak-3); margin-top: var(--razmak-2); }
 .soli-pozdrav .soli { width: 3.5rem; height: 3.5rem; flex: none; }
-@media (min-width: 56rem) {
-    .hero { min-height: 22rem; justify-content: center; }
-    .hero-tekst { max-width: 31rem; }
+/* Široki ekran: tekst i slika u dvije odvojene kolone (grid), pa se nikad ne preklapaju.
+   Ispod te širine slika stoji ispod teksta. */
+@media (min-width: 72rem) {
+    .hero { display: grid; grid-template-columns: minmax(0, 31rem) minmax(0, 1fr); gap: var(--razmak-5); align-items: center; }
     .hero-slika {
-        position: absolute; top: calc(-1 * var(--razmak-6)); right: calc(-1 * var(--razmak-6)); bottom: 0;
-        width: 58%; height: auto; margin: 0;
-        /* desni kraj ilustracije se meko gubi u pozadini (bez tvrde ivice) */
-        -webkit-mask-image: linear-gradient(to left, transparent, var(--maska-vidljivo) var(--razmak-8));
-        mask-image: linear-gradient(to left, transparent, var(--maska-vidljivo) var(--razmak-8));
+        height: 21rem; margin: calc(-1 * var(--razmak-6)) calc(-1 * var(--razmak-6)) 0 0;
+        /* sve četiri ivice ilustracije se meko gube u pozadini (bez tvrde ivice):
+           presjek (intersect) vodoravnog i uspravnog prelaza */
+        --prelaz-vodoravno: linear-gradient(to right, transparent, var(--maska-vidljivo) var(--razmak-6), var(--maska-vidljivo) calc(100% - var(--razmak-8)), transparent);
+        --prelaz-uspravno: linear-gradient(to bottom, transparent, var(--maska-vidljivo) var(--razmak-8));
+        -webkit-mask-image: var(--prelaz-vodoravno), var(--prelaz-uspravno);
+        -webkit-mask-composite: source-in;
+        mask-image: var(--prelaz-vodoravno), var(--prelaz-uspravno);
+        mask-composite: intersect;
     }
 }
 
