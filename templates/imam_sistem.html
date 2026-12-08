@@ -1,0 +1,67 @@
+{% extends 'osnova.html' %}
+{% block naslov %}Moj sistem{% endblock %}
+
+{% block sadrzaj %}
+<header class="zaglavlje-stranice">
+    <div class="nadnaslov">Već imam panele</div>
+    <h1>Podaci o vašem sistemu</h1>
+    <p>Na osnovu ovih podataka računamo koliko bi sistem trebalo da proizvede svakog dana.</p>
+</header>
+
+{# Prikazuje app.js/imam.js ako preglednik ne dozvoljava pamćenje (npr. privatni režim) #}
+<p id="bezPamcenja" class="poruka poruka-upozorenje" role="status" hidden>
+    Vaš preglednik ne dozvoljava pamćenje podataka (npr. privatni režim), pa sistem neće biti
+    zapamćen za sljedeću posjetu. Praćenje i dalje radi normalno tokom ove posjete.
+</p>
+
+{# Prikazuje se ako je sistem ranije sačuvan #}
+<div id="sacuvaniSistem" class="nastavak" hidden>
+    <span>Sačuvani sistem: <strong id="sacuvaniOpis"></strong></span>
+    <a id="sacuvaniPrati" class="dugme dugme-malo" href="{{ url_for('imam_pracenje') }}">Prati ovaj sistem <span aria-hidden="true">→</span></a>
+    <button type="button" id="zaboraviSistem" class="dugme dugme-sporedno dugme-malo">Zaboravi sistem</button>
+</div>
+
+<form id="formaSistem" class="kartica forma-koraci" action="{{ url_for('imam_pracenje') }}" method="get" novalidate>
+    <div class="polje">
+        <label for="lokacija">Grad</label>
+        <select id="lokacija" name="lokacija" aria-describedby="lokacijaPomoc">
+            {% for naziv in lokacije %}
+            <option value="{{ naziv }}" {{ 'selected' if naziv == unos.get('lokacija', 'Podgorica') }}>{{ naziv }}</option>
+            {% endfor %}
+        </select>
+        <small id="lokacijaPomoc">Koordinate gradova su približne (centar grada).</small>
+    </div>
+    <div class="polje">
+        <label for="snaga">Snaga sistema (kWp)</label>
+        <input id="snaga" name="snaga_kwp" type="text" inputmode="decimal" autocomplete="off"
+               value="{{ unos.get('snaga_kwp', '5') }}" required
+               data-min="0.1" data-max="100" aria-describedby="snagaPomoc snagaGreska">
+        <small id="snagaPomoc">Piše na ugovoru ili invertoru, npr. 10 panela × 500 W = 5 kWp.</small>
+        <p class="polje-greska" id="snagaGreska" hidden></p>
+    </div>
+    <div class="polje">
+        <label for="tilt">Nagib panela</label>
+        <select id="tilt" name="tilt">
+            {% for n in nagibi %}
+            <option value="{{ n }}" {{ 'selected' if n|string == unos.get('tilt', '30') }}>{{ n }}°{{ ' (ravno)' if n == 0 }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="polje">
+        <label for="orijentacija">Orijentacija panela</label>
+        <select id="orijentacija" name="orijentacija">
+            {% for o in orijentacije %}
+            <option value="{{ o }}" {{ 'selected' if o == unos.get('orijentacija', 'jug') }}>{{ o }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <p class="napomena-mala">
+        Ne tražimo ime, adresu ni nalog. Sistem se pamti samo u vašem pregledniku.
+    </p>
+    <div class="forma-dugmad">
+        <button type="submit" class="dugme">Sačuvaj i prati sistem <span aria-hidden="true">→</span></button>
+    </div>
+</form>
+{% endblock %}
+
+{% block skripte %}<script src="{{ url_for('static', filename='js/imam.js') }}"></script>{% endblock %}

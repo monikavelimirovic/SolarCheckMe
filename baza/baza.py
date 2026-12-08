@@ -202,3 +202,46 @@ def napravi_uslove(lokacija, od, do, vrsta_podatka, tilt, azimuth):
         uslovi.append("azimuth = ?")
         parametri.append(azimuth)
     return " AND ".join(uslovi), parametri
+
+
+def sacuvaj_mjerenje(lokacija, snaga_kwp, tilt, azimuth, datum, izmjereno_kwh, vrsta,
+                     ocekivano_kwh, uneseno_utc, putanja=PUTANJA_BAZE):
+    """Upisuje dnevno mjerenje. Ako za isti sistem i dan već postoji, novo zamjenjuje staro.
+
+    vrsta: 'uneseno' (korisnik je unio) ili 'simulirano' (simulator, NIJE stvarno mjerenje).
+    """
+    kon = otvori_konekciju(putanja)
+    try:
+        with kon:
+            kon.execute(
+                """INSERT INTO mjerenja
+                   (lokacija, snaga_kwp, tilt, azimuth, datum, izmjereno_kwh, vrsta,
+                    ocekivano_kwh, uneseno_utc)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                   ON CONFLICT (lokacija, snaga_kwp, tilt, azimuth, datum)
+                   DO UPDATE SET
+                       izmjereno_kwh = excluded.izmjereno_kwh,
+                       vrsta         = excluded.vrsta,
+                       ocekivano_kwh = excluded.ocekivano_kwh,
+                       uneseno_utc   = excluded.uneseno_utc""",
+                (lokacija, snaga_kwp, tilt, azimuth, datum, izmjereno_kwh, vrsta,
+                 ocekivano_kwh, uneseno_utc),
+            )
+    finally:
+        kon.close()
+
+
+def procitaj_mjerenja(lokacija, snaga_kwp, tilt, azimuth, od, do, putanja=PUTANJA_BAZE):
+    """Mjerenja jednog sistema od datuma 'od' do 'do' (uključivo), sortirana po datumu."""
+    kon = otvori_konekciju(putanja)
+    try:
+        redovi = kon.execute(
+            """SELECT * FROM mjerenja
+               WHERE lokacija = ? AND snaga_kwp = ? AND tilt = ? AND azimuth = ?
+                 AND datum >= ? AND datum <= ?
+               ORDER BY datum""",
+            (lokacija, snaga_kwp, tilt, azimuth, od, do),
+        ).fetchall()
+        return [dict(red) for red in redovi]
+    finally:
+        kon.close()

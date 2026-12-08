@@ -17,7 +17,9 @@ def klijent():
     ("/", "Planiram ugradnju"),
     ("/planiram/unos", "Izračunaj procjenu"),
     ("/planiram/rezultati", "Uporedi položaje"),
-    ("/pracenje", "Simuliraj gubitak"),
+    ("/imam/sistem", "Sačuvaj i prati sistem"),
+    ("/imam/pracenje", "Simuliraj gubitak"),
+    ("/imam/statistika", "Posljednjih 30 dana"),
 ])
 def test_stranica_se_ucitava(klijent, putanja, tekst):
     odgovor = klijent.get(putanja)
@@ -28,7 +30,7 @@ def test_stranica_se_ucitava(klijent, putanja, tekst):
     assert "cdn.tailwindcss.com" not in html  # Tailwind je zamijenjen običnim CSS-om
 
 
-@pytest.mark.parametrize("putanja", ["/planiram/unos", "/pracenje"])
+@pytest.mark.parametrize("putanja", ["/planiram/unos", "/imam/sistem", "/imam/pracenje"])
 def test_svako_polje_ima_labelu(klijent, putanja):
     html = klijent.get(putanja).get_data(as_text=True)
     id_polja = re.findall(r'<(?:input|select)[^>]*\bid="([^"]+)"', html)
@@ -37,7 +39,8 @@ def test_svako_polje_ima_labelu(klijent, putanja):
         assert f'for="{id_}"' in html, f"polje '{id_}' nema labelu"
 
 
-@pytest.mark.parametrize("putanja", ["/", "/planiram/unos", "/planiram/rezultati", "/pracenje"])
+@pytest.mark.parametrize("putanja", ["/", "/planiram/unos", "/planiram/rezultati",
+                                     "/imam/sistem", "/imam/pracenje", "/imam/statistika"])
 def test_nema_upisanih_brojeva_iz_prototipa(klijent, putanja):
     html = klijent.get(putanja).get_data(as_text=True)
     for broj in ["6.818,75", "113,65", "477,31", "10,48", "18,69", "17,75", "13,08", "10,9°C", "893,58", "2,65"]:
@@ -118,3 +121,38 @@ def test_rezultati_nemaju_upisanih_rezultata(klijent):
     html = klijent.get("/planiram/rezultati").get_data(as_text=True)
     assert html.count('class="skeleton skeleton-srednje"') == 4
     assert 'id="dugmePoredjenje"' in html and "do 30 sekundi" in html
+
+
+# ---------------------------------------------------------------- Tok B: "Već imam panele"
+
+def test_stara_adresa_pracenje_preusmjerava(klijent):
+    odgovor = klijent.get("/pracenje")
+    assert odgovor.status_code == 301
+    assert odgovor.headers["Location"].endswith("/imam/pracenje")
+
+
+def test_sistem_salje_na_pracenje_i_upozorava_bez_pamcenja(klijent):
+    html = klijent.get("/imam/sistem").get_data(as_text=True)
+    assert 'action="/imam/pracenje" method="get"' in html
+    assert 'id="bezPamcenja"' in html and "Praćenje i dalje radi" in html
+    assert "imam.js" in html
+
+
+def test_sistem_se_popuni_iz_adrese_bezbjedno(klijent):
+    html = klijent.get("/imam/sistem?lokacija=Kotor&snaga_kwp=3,2&tilt=10&orijentacija=zapad").get_data(as_text=True)
+    assert 'value="3,2"' in html
+    assert '<option value="Kotor" selected' in html and '<option value="zapad" selected' in html
+    html = klijent.get('/imam/sistem?snaga_kwp="><script>alert(1)</script>').get_data(as_text=True)
+    assert "<script>alert(1)</script>" not in html
+
+
+def test_pracenje_alarm_nije_samo_boja(klijent):
+    # Uz status u JS-u ide i tekst; na stranici: oznaka simulacije i prag alarma
+    html = klijent.get("/imam/pracenje").get_data(as_text=True)
+    assert "nije stvarno mjerenje" in html and "Alarm je iznad 20 %" in html
+
+
+def test_statistika_ima_prazno_stanje(klijent):
+    html = klijent.get("/imam/statistika").get_data(as_text=True)
+    assert "Još nema unesenih mjerenja" in html
+    assert 'aria-pressed="true"' in html

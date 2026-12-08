@@ -41,3 +41,24 @@ CREATE TABLE IF NOT EXISTS satni_podaci (
 -- Indeks ubrzava čitanje podataka za jednu lokaciju u nekom periodu.
 CREATE INDEX IF NOT EXISTS idx_satni_lokacija_vrijeme
     ON satni_podaci (lokacija, vrijeme);
+
+-- Dnevna mjerenja korisnika (tok "Već imam panele").
+-- Bez naloga i ličnih podataka: "sistem" je samo lokacija + snaga + položaj panela.
+-- POSLJEDICA: dva korisnika sa istim parametrima vide ista mjerenja (vidi README).
+-- D i alarm se NE čuvaju: računaju se pri čitanju (obrada/alarm.py), pa promjena praga
+-- odmah važi i za stara mjerenja.
+CREATE TABLE IF NOT EXISTS mjerenja (
+    id             INTEGER PRIMARY KEY,
+    lokacija       TEXT NOT NULL,
+    snaga_kwp      REAL NOT NULL,
+    tilt           REAL NOT NULL,
+    azimuth        REAL NOT NULL,
+    datum          TEXT NOT NULL,              -- 'GGGG-MM-DD', zimsko vrijeme (UTC+1)
+    izmjereno_kwh  REAL NOT NULL,
+    vrsta          TEXT NOT NULL CHECK (vrsta IN ('uneseno', 'simulirano')),
+    ocekivano_kwh  REAL NOT NULL,              -- procjena u trenutku unosa
+    uneseno_utc    TEXT NOT NULL,
+
+    -- Jedan unos po danu za isti sistem; novi unos zamjenjuje stari (upsert u baza.py)
+    UNIQUE (lokacija, snaga_kwp, tilt, azimuth, datum)
+);

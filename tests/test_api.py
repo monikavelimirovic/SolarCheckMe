@@ -302,3 +302,61 @@ def test_pracenje_upozorava_kad_osvjezavanje_nije_uspjelo(klijent):
         "lokacija": "Podgorica", "snaga_kwp": 5, "datum": DANAS, "simuliraj_gubitak": 30}).get_json()
     assert "osvježavanje podataka nije uspjelo" in podaci["upozorenje"]
     assert podaci["ocekivano"]["kwh"] == 18.0  # i dalje se računa iz sačuvanih podataka
+
+
+# ---------- čuvanje mjerenja i /api/mjerenja
+
+SISTEM = {"lokacija": "Podgorica", "snaga_kwp": 5, "tilt": 30, "orijentacija": "jug"}
+MJERENJA = "/api/mjerenja?lokacija=Podgorica&snaga=5&tilt=30&orijentacija=jug"
+
+
+def test_pracenje_cuva_mjerenje_a_statistika_racuna_d(klijent):
+    r = klijent.post("/api/pracenje", json={**SISTEM, "datum": DANAS, "simuliraj_gubitak": 30}).get_json()
+    assert r["statistika"]["sacuvano"] is True
+
+    podaci = klijent.get(MJERENJA).get_json()
+    assert podaci["period"]["dana"] == 7 and podaci["period"]["do"] == DANAS
+    [m] = podaci["mjerenja"]
+    assert m["datum"] == DANAS
+    assert m["ocekivano"] == {"oznaka": "procjena", "kwh": 18.0}
+    assert m["izmjereno"] == {"oznaka": "simulirano", "kwh": 12.6}
+    assert m["D"] == 30.0 and m["status"] == "ALARM"      # računato pri čitanju
+    assert podaci["ukupno"] == {"dana_sa_unosom": 1, "alarma": 1, "dana_bez_alarma": 0, "simuliranih": 1}
+
+
+def test_novi_unos_za_isti_dan_zamjenjuje_stari(klijent):
+    klijent.post("/api/pracenje", json={**SISTEM, "datum": DANAS, "simuliraj_gubitak": 30})
+    klijent.post("/api/pracenje", json={**SISTEM, "datum": DANAS, "izmjereno_kwh": 17.5})
+    podaci = klijent.get(MJERENJA).get_json()
+    [m] = podaci["mjerenja"]
+    assert m["izmjereno"] == {"oznaka": "uneseno", "kwh": 17.5} and m["status"] == "OK"
+    assert podaci["ukupno"]["dana_bez_alarma"] == 1 and podaci["ukupno"]["simuliranih"] == 0
+
+
+def test_mjerenja_drugog_sistema_se_ne_mijesaju(klijent):
+    klijent.post("/api/pracenje", json={**SISTEM, "datum": DANAS, "izmjereno_kwh": 10})
+    drugi = klijent.get("/api/mjerenja?lokacija=Podgorica&snaga=6&tilt=30&orijentacija=jug").get_json()
+    assert drugi["mjerenja"] == []
+
+
+def test_ne_cuva_kad_je_ocekivanje_za_drugi_polozaj(klijent):
+    # Za istok nema prognoze, API "ne radi" -> očekivano je za 30°/jug -> ne ide u statistiku
+    r = klijent.post("/api/pracenje", json={**SISTEM, "orijentacija": "istok", "datum": DANAS,
+                                            "izmjereno_kwh": 10}).get_json()
+    assert r["statistika"]["sacuvano"] is False and "položaj" in r["statistika"]["razlog"]
+    for upit in (MJERENJA, MJERENJA.replace("jug", "istok")):
+        assert klijent.get(upit).get_json()["mjerenja"] == []
+
+
+def test_ne_cuva_simulaciju_za_buduci_dan(klijent):
+    r = klijent.post("/api/pracenje", json={**SISTEM, "datum": SUTRA, "simuliraj_gubitak": 30}).get_json()
+    assert r["alarm"]["status"] == "ALARM"
+    assert r["statistika"]["sacuvano"] is False
+    assert klijent.get(MJERENJA).get_json()["mjerenja"] == []
+
+
+@pytest.mark.parametrize("adresa", [f"{MJERENJA}&dana=14", f"{MJERENJA}&dana=abc",
+                                    MJERENJA.replace("Podgorica", "Beograd"),
+                                    MJERENJA.replace("snaga=5", "snaga=0")])
+def test_mjerenja_neispravan_unos(klijent, adresa):
+    assert klijent.get(adresa).status_code == 400

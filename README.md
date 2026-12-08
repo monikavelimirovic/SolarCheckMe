@@ -39,7 +39,8 @@ pri prvom zahtjevu.
           |                                  |
           v                                  v
    podaci/sirovi/*.json             baza/baza.py  -->  podaci/solarcheck.db (SQLite)
-   (sirovi odgovori)                (upis, čitanje,      preuzimanja, satni_podaci
+   (sirovi odgovori)                (upis, čitanje,      preuzimanja, satni_podaci,
+                                                         mjerenja
                                      zimsko vrijeme)
                                              |
                                              v
@@ -52,8 +53,9 @@ pri prvom zahtjevu.
               HTML stranice (templates/)    JSON API (/api/...)
                          |                 /
                          v                v
-                 Pregledač: static/js/app.js + static/css/stil.css
-                 (Početna -> Analiza -> Praćenje rada -> Alarm)
+                 Pregledač: static/js/ (app.js, planiram.js, imam.js) + static/css/stil.css
+                 Početna -> tok A: Unos -> Rezultati
+                         -> tok B: Moj sistem -> Praćenje (OK/ALARM) -> Statistika
 ```
 
 Tok podataka: kolektor preuzme podatke → provjeri ih → sačuva sirovi JSON i upiše satne
@@ -138,26 +140,37 @@ potroši; višak predat mreži u ovom modelu ne donosi uštedu.
 | Requests | `kolektor/open_meteo.py` (`requests.get` prema Open-Meteo, timeout, obrada grešaka) |
 | JSON | sirovi odgovori u `podaci/sirovi/` (`prikupljanje.py`, `uvezi_sirove.py`); odgovori Flask API-ja (`jsonify`); `fetch` u `static/js/app.js` |
 | SQLite (`sqlite3`) | `baza/sema.sql`, `baza/baza.py` (upis, upsert, čitanje) |
-| Flask | `app.py` (stranice `/`, `/analiza`, `/pracenje` i rute `/api/...`) |
-| HTML | `templates/` (Jinja šabloni nastali iz `prototip/`) |
-| CSS | `static/css/stil.css` |
-| JavaScript | `static/js/app.js` (pozivi API-ja, prikaz, grafikoni u SVG-u i CSS-u) |
+| Flask | `app.py` (stranice `/`, `/planiram/...`, `/imam/...` i rute `/api/...`) |
+| HTML | `templates/` (Jinja šabloni; zajednički `osnova.html` + `{% extends %}`) |
+| CSS | `static/css/stil.css` (dizajn sistem: sve boje, razmaci i veličine u `:root` varijablama) |
+| JavaScript | `static/js/app.js` (zajedničko: API, pamćenje, grafikoni), `planiram.js` (tok A), `imam.js` (tok B) |
 | Open-Meteo | Forecast i Historical (ERA5) API, `config.py` (`URL_PROGNOZA`, `URL_ISTORIJA`) |
 
 Van ove liste:
 - **pytest**: samo za testove (`tests/`), ne ulazi u aplikaciju.
 - **Standardna biblioteka Pythona** (`datetime`, `os`, `json`, `argparse`, `glob`, `math`, `time`):
   dolazi uz Python, nije posebna tehnologija.
-- **Google Fonts** (fontovi Inter i Plus Jakarta Sans, preuzeti iz prototipa): samo izgled slova.
-  Bez interneta stranica koristi sistemski font i radi normalno.
+- **Font Inter** (SIL Open Font License 1.1, licenca u `static/fonts/OFL.txt`): fajlovi su u
+  `static/fonts/` i serviraju se lokalno, bez zahtjeva ka Google-u (privatnost, radi i bez interneta).
+  Po debljini (400, 600, 800) dva fajla: `latin` i `latin-ext` (slova č, ć, š, ž, đ su u `latin-ext`).
 - Tailwind CSS iz prototipa je **uklonjen** (prepisan u običan CSS); Chart.js **nije korišćen**.
 
 ## Baza podataka (SQLite)
 
-Baza je u `podaci/solarcheck.db` (ne ide u git). Ima dvije tabele:
+Baza je u `podaci/solarcheck.db` (ne ide u git). Ima tri tabele:
 
 - `preuzimanja`: svako preuzimanje sa API-ja, **i uspjelo i neuspjelo** (sa porukom greške).
 - `satni_podaci`: satne meteorološke vrijednosti (zračenje, temperatura, oblačnost, vjetar).
+- `mjerenja`: dnevni unosi iz toka „Već imam panele“ — izmjereni ili **simulirani** kWh
+  (`vrsta` = `uneseno` / `simulirano`, `CHECK` ne dozvoljava drugo) i očekivani kWh (procjena
+  u trenutku unosa). Jedan red po danu za isti sistem (`UNIQUE` + upsert: novi unos zamjenjuje
+  stari). Odstupanje D i alarm se **ne čuvaju**, nego se računaju pri čitanju, pa promjena
+  praga odmah važi i za stara mjerenja.
+
+**Mjerenja nemaju korisnika.** Nema naloga ni ličnih podataka: „sistem“ je samo kombinacija
+lokacija + snaga + nagib + orijentacija. Posljedica: **dva korisnika sa istim parametrima
+sistema vide i mijenjaju ista mjerenja.** Za studentsku aplikaciju koja radi lokalno to je
+prihvatljivo; za javnu upotrebu trebao bi nalog ili tajni ključ sistema.
 
 **Preklapanje prognoza — odluka:** svako preuzimanje donosi 7 dana (168 sati), pa se
 uzastopna preuzimanja skoro potpuno preklapaju. Za svaki sat čuvamo **samo najnoviju
@@ -233,7 +246,9 @@ python app.py      # http://127.0.0.1:5000
 | `GET /api/status?lokacija=Podgorica` | posljednje preuzimanje prognoze (OK/greška, vrijeme, broj zapisa) |
 | `GET /api/prognoza?lokacija=Podgorica&snaga=5&tilt=30&orijentacija=jug` | satna prognoza iz baze + očekivana proizvodnja po satu i danu |
 | `POST /api/procjena` | godišnja i mjesečna proizvodnja (ERA5 2025) + finansijska procjena |
-| `POST /api/pracenje` | očekivano vs izmjereno (`izmjereno_kwh`) ili simulirano (`simuliraj_gubitak`) + alarm |
+| `GET /api/poredjenje?lokacija=Podgorica&snaga=5&tilt=30&orijentacija=jug` | godišnja proizvodnja za 9 položaja (5 nagiba za izabranu orijentaciju + 5 orijentacija za izabrani nagib); položaji kojih nema u bazi preuzimaju se jednom |
+| `POST /api/pracenje` | očekivano vs izmjereno (`izmjereno_kwh`) ili simulirano (`simuliraj_gubitak`) + alarm; unos se čuva u tabelu `mjerenja` (ne čuva se ako je očekivanje za rezervni položaj 30°/jug ili za budući dan) |
+| `GET /api/mjerenja?lokacija=Podgorica&snaga=5&tilt=30&orijentacija=jug&dana=7` | sačuvana mjerenja za posljednjih 7 ili 30 dana, sa D, statusom i brojem alarma |
 
 Svaki odgovor označava podatke: `meteoroloski` (Open-Meteo, sa izvorom i vremenom
 preuzimanja), `procjena` (naš proračun), `simulirano` (nije stvarno mjerenje).
@@ -242,15 +257,21 @@ preuzimaju jednom; ako API tada ne radi, prikazuju se podaci za 30°/jug uz napo
 
 ## Web interfejs
 
-Interfejs je prototip iz `prototip/` (original se ne mijenja) povezan sa Flaskom:
-`templates/` (HTML stranice), `static/css/stil.css` (Tailwind prepisan u običan CSS),
-`static/js/app.js` (poziva API rute iznad i crta grafikone običnim JavaScript-om, bez biblioteka).
+Dva toka za dva tipa korisnika. Izbor režima se pamti u `localStorage` preglednika; dugme
+„Promijeni režim“ je uvijek u navigaciji. Grafikoni su običan HTML/CSS i SVG, bez biblioteka.
 
 | Stranica | Adresa | Podaci iz rute |
 |---|---|---|
-| Početna | `/` | `/api/status` (status preuzimanja), `/api/prognoza` (trenutna temperatura) |
-| Analiza isplativosti | `/analiza` | `/api/procjena` (KPI kartice, mjesečni i satni grafikon), `/api/prognoza` (7 dana) |
-| Praćenje rada i alarm | `/pracenje` | `/api/pracenje` (očekivano, izmjereno/simulirano, alarm) |
+| Početna (maskota Soli, izbor režima) | `/` | `/api/status` (status preuzimanja) |
+| A1 Unos (3 koraka) | `/planiram/unos` | — (forma šalje ulaze u adresi na rezultate) |
+| A2 Rezultati | `/planiram/rezultati?...` | `/api/procjena` (kartice, mjeseci, ušteda kroz godine), `/api/prognoza` (7 dana), `/api/poredjenje` (tek na klik) |
+| B1 Moj sistem | `/imam/sistem` | — (sistem se pamti u pregledniku i prenosi u adresi) |
+| B2 Praćenje | `/imam/pracenje?...` | `/api/pracenje` (OK/ALARM, čuvanje mjerenja) |
+| B3 Statistika | `/imam/statistika?...` | `/api/mjerenja` (7/30 dana), `/api/prognoza` (7 dana) |
+
+Stare adrese `/analiza` i `/pracenje` trajno (301) preusmjeravaju na `/planiram/unos` i
+`/imam/pracenje`. Sistem toka B je i u adresi, pa praćenje radi i kad preglednik ne dozvoljava
+pamćenje (privatni režim) — tada B1 to kaže korisniku.
 
 Sva vremena su prikazana u zimskom vremenu (UTC+1).
 
@@ -259,10 +280,12 @@ Sva vremena su prikazana u zimskom vremenu (UTC+1).
 ```
 python -m pytest
 ```
-100 testova (`tests/`): provjera API odgovora, upis u bazu i preklapanje prognoza, zimsko
+139 testova (`tests/`): provjera API odgovora, upis u bazu i preklapanje prognoza, zimsko
 vrijeme, formule (uključujući 477,31 € iz prezentacije), alarm i granični slučajevi (npr.
-D = 20 %), Flask rute i neispravan unos, stranice (svako polje ima oznaku, nema upisanih
-brojeva iz prototipa). Testovi ne koriste internet: baza je privremena, a Open-Meteo je
+D = 20 %), Flask rute i neispravan unos, tabela `mjerenja` (zamjena unosa za isti dan, `CHECK`
+za vrstu, sistemi se ne miješaju), poređenje položaja, stranice (svako polje ima oznaku, nema
+upisanih brojeva, preusmjerenja starih adresa, zaštita od HTML-a u adresi, font lokalno,
+boje samo u `:root`). Testovi ne koriste internet: baza je privremena, a Open-Meteo je
 zamijenjen lažnom funkcijom.
 
 ## Nefunkcionalni zahtjevi — kako ih provjeravamo
@@ -274,10 +297,10 @@ Mjereno 04.12.2026. na laptopu (Windows 11, `python app.py`, 10 ponavljanja svak
 | **Performanse** (lokalni rezultat do 3 s) | ispunjeno | stranice 0,01–0,02 s; `/api/prognoza` 0,05 s; `/api/procjena` (8.760 sati) 0,29 s; `/api/pracenje` 0,03 s. Najgori slučaj: novi položaj panela, prvo preuzimanje cijele godine ERA5 sa interneta 2,4 s, drugi put iz baze 0,26 s |
 | **Pouzdanost** (isti ulazi → isti rezultati) | ispunjeno | 10 istih zahtjeva = 10 identičnih odgovora (procjena, praćenje, prognoza); rezultat = prezentacija (6.818,75 kWh, 477,31 €); upsert čuva jedan red po satu |
 | **Otpornost** (nema interneta) | ispunjeno | aplikacija pokrenuta bez pristupa internetu: Početna prikazuje „Posljednje preuzimanje nije uspjelo“ i vrijeme posljednjih ispravnih podataka; Analiza i Praćenje rade iz baze uz upozorenje; novi položaj panela → podaci za 30°/jug uz napomenu; kad podataka nema ni u bazi → jasna poruka, bez izmišljenih brojeva. `osvjezavanje.py` bilježi svaki neuspjeh u bazu, pokuša ponovo nakon 10 s i nastavlja sa sljedećim gradom. Ako veza ne uspije za 5 s, odustaje (ne čeka cijeli timeout) |
-| **Upotrebljivost** | ispunjeno | tok ekrana iz prototipa; poruke na našem jeziku sa nazivom polja („Polje „Snaga sistema (kWp)“ mora biti između 0,1 i 100.“); prihvata decimalni zarez; podrazumijevane vrijednosti iz prezentacije; radi i na telefonu (390 px) |
-| **Pristupačnost** | ispunjeno (osnovno) | svako polje ima `<label>` (test); `lang` atribut; vidljiv fokus za tastaturu; alarm je tekst, ne samo boja; `role="status"`/`role="alert"` za čitače ekrana; grafikoni imaju tekstualni opis; kontrast teksta ≥ 4,5 : 1 (WCAG AA); poštuje sistemsko „smanji animacije“ |
-| **Privatnost** | ispunjeno | nema registracije, kolačića ni praćenja; korisnički unos (potrošnja, cijene, izmjerena proizvodnja) se **ne čuva** u bazi, samo se koristi za proračun; nema API ključeva; svaki unos se provjerava na serveru (opseg, tip, dozvoljene vrijednosti), SQL upiti su parametrizovani |
-| **Održavanje** | ispunjeno | postavke u `config.py`; kratki moduli sa običnim funkcijama; komentari na našem jeziku; 100 automatskih testova; sirovi JSON omogućava obnovu baze (`uvezi_sirove.py`) |
+| **Upotrebljivost** | ispunjeno | dva odvojena toka (planiram / imam panele), forma u koracima sa trakom napretka; poruke na našem jeziku sa nazivom polja („Polje „Snaga sistema (kWp)“ mora biti između 0,1 i 100.“); prihvata decimalni zarez; podrazumijevane vrijednosti iz prezentacije; radi i na telefonu (390 px) |
+| **Pristupačnost** | ispunjeno (osnovno) | svako polje ima `<label>` (test); `lang` atribut; „Preskoči na sadržaj“; vidljiv fokus za tastaturu; alarm je tekst, ne samo boja; `role="status"`/`role="alert"` za čitače ekrana; grafikoni imaju tekstualni opis; kontrast teksta ≥ 4,5 : 1 (WCAG AA); poštuje sistemsko „smanji animacije“ |
+| **Privatnost** | ispunjeno | nema registracije, kolačića ni praćenja; font se servira lokalno (nema zahtjeva ka Google-u); potrošnja i cijene se **ne čuvaju** u bazi; dnevna mjerenja (kWh) se čuvaju **bez ličnih podataka**, vezana samo za parametre sistema; izbor režima i sistem su u `localStorage` preglednika („Zaboravi sistem“ ih briše); nema API ključeva; svaki unos se provjerava na serveru (opseg, tip, dozvoljene vrijednosti), SQL upiti su parametrizovani |
+| **Održavanje** | ispunjeno | postavke u `config.py`; kratki moduli sa običnim funkcijama; komentari na našem jeziku; 139 automatskih testova; sirovi JSON omogućava obnovu baze (`uvezi_sirove.py`) |
 
 ## Ograničenja
 
@@ -295,5 +318,9 @@ Mjereno 04.12.2026. na laptopu (Windows 11, `python app.py`, 10 ponavljanja svak
 - **„Izmjerena“ proizvodnja** se unosi ručno ili simulira; aplikacija nije povezana sa
   invertorom. Alarm ne potvrđuje kvar (npr. oblačniji dan od prognoze daje isto odstupanje).
 - **Samo fiksni položaji panela** (nagib 0–40°, pet orijentacija) i 10 gradova.
+- **Mjerenja su zajednička za isti sistem:** bez naloga, dva korisnika sa istom lokacijom,
+  snagom, nagibom i orijentacijom vide i mijenjaju ista mjerenja (vidi „Baza podataka“).
+- **Poređenje položaja prvi put traje duže** (na stvarnim podacima 14 s za Podgoricu), jer
+  preuzima cijelu 2025. za položaje kojih nema u bazi; sljedeći put oko 3 s, iz baze.
 - **Vrijeme je UTC+1 cijele godine**; ljeti je prikazani sat za jedan manji od sata na zidu.
 - **Flask razvojni server** (`python app.py`) je za lokalni rad, nije za javni internet.

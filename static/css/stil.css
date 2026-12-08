@@ -104,6 +104,9 @@
 /* ===================================================================== 3. OSNOVA */
 *, *::before, *::after { box-sizing: border-box; }
 
+/* Atribut hidden uvijek sakriva, i kad klasa elementa postavlja display (npr. flex) */
+[hidden] { display: none !important; }
+
 html { -webkit-text-size-adjust: 100%; }
 
 body {
@@ -455,7 +458,60 @@ legend { font-size: var(--font-lg); font-weight: var(--tezina-jaka); color: var(
 .spinner { width: 1.5rem; height: 1.5rem; flex: none; border: 3px solid var(--boja-ivica); border-top-color: var(--boja-akcenat); border-radius: var(--zaobljenje-puno); animation: okret 0.9s linear infinite; }
 @keyframes okret { to { transform: rotate(360deg); } }
 
-/* ===================================================================== 17. DISKRETNE ANIMACIJE */
+/* ===================================================================== 17. TOK B: praćenje i statistika */
+.oznaka-unos { color: var(--boja-osnova); background: var(--boja-povrsina); border: 1px solid var(--boja-ivica); }
+
+.izbor-nacina { margin-bottom: var(--razmak-4); display: grid; gap: var(--razmak-2); }
+.legend-mala { font-size: var(--font-base); font-weight: var(--tezina-poluja); color: var(--boja-tekst); margin-bottom: var(--razmak-2); }
+.radio { display: flex; gap: var(--razmak-3); align-items: flex-start; padding: var(--razmak-3); border: 2px solid var(--boja-ivica); border-radius: var(--zaobljenje-srednje); cursor: pointer; transition: border-color var(--prelaz); }
+.radio:hover { border-color: var(--boja-tekst-sivi); }
+.radio:has(input:checked) { border-color: var(--boja-osnova); background: var(--boja-povrsina); }
+.radio input { width: 1.25rem; height: 1.25rem; margin: var(--razmak-0) 0 0; accent-color: var(--boja-osnova); flex: none; }
+.radio small { color: var(--boja-tekst-sivi); }
+
+@media (min-width: 48rem) { .kartice-tri { grid-template-columns: repeat(3, 1fr); } }
+.rezultat-pracenja .kartice-stat { margin: var(--razmak-5) 0; }
+
+.status-veliki { display: flex; gap: var(--razmak-4); align-items: flex-start; padding: var(--razmak-4) var(--razmak-5); border-radius: var(--zaobljenje-veliko); }
+.status-veliki strong { display: block; font-size: var(--font-lg); line-height: 1.25; }
+.status-veliki p { margin: var(--razmak-1) 0 0; }
+.status-veliki-ikona { width: 3rem; height: 3rem; flex: none; display: grid; place-items: center; border-radius: var(--zaobljenje-puno); background: var(--boja-pozadina); }
+.status-veliki-ikona svg { width: 1.75rem; height: 1.75rem; }
+.status-veliki.status-greska { border: 2px solid var(--boja-alarm); }
+.status-veliki.status-ok { border: 2px solid var(--boja-ok); }
+.status-veliki.status-upozorenje { border: 2px solid var(--boja-akcenat-tekst); }
+
+/* Prekidač 7 / 30 dana */
+.prekidac { display: inline-flex; padding: var(--razmak-1); gap: var(--razmak-1); background: var(--boja-povrsina); border: 1px solid var(--boja-ivica); border-radius: var(--zaobljenje-puno); margin-bottom: var(--razmak-5); }
+.prekidac-dugme { font: inherit; font-size: var(--font-sm); font-weight: var(--tezina-poluja); color: var(--boja-tekst-sivi); background: transparent; border: 0; border-radius: var(--zaobljenje-puno); padding: var(--razmak-2) var(--razmak-4); cursor: pointer; transition: background var(--prelaz), color var(--prelaz); }
+.prekidac-dugme[aria-pressed="true"] { background: var(--boja-osnova); color: var(--boja-tekst-na-tamnom); }
+
+/* Tabela mjerenja */
+.tabela-okvir { overflow-x: auto; margin-top: var(--razmak-3); }
+.tabela { width: 100%; border-collapse: collapse; font-size: var(--font-sm); }
+.tabela th { text-align: left; color: var(--boja-tekst-sivi); font-weight: var(--tezina-poluja); padding: var(--razmak-2) var(--razmak-3); border-bottom: 2px solid var(--boja-ivica); white-space: nowrap; }
+.tabela td { padding: var(--razmak-2) var(--razmak-3); border-bottom: 1px solid var(--boja-ivica); white-space: nowrap; }
+.tabela .broj-celija { text-align: right; }
+.tabela .status-znak { padding: 0 var(--razmak-2); }
+
+/* Grafikoni toka B */
+.svg-ocekivano { fill: var(--boja-osnova); }
+.svg-izmjereno { fill: var(--boja-akcenat); }
+.svg-sim-pozadina { fill: var(--boja-simulirano-pozadina); }
+.svg-sim-linija { stroke: var(--boja-simulirano); stroke-width: 3; }
+.svg-simulirano { stroke: var(--boja-simulirano); stroke-width: 1.5; }
+.svg-grafikon .svg-sim-tekst { fill: var(--boja-simulirano); font-weight: var(--tezina-poluja); }
+.svg-d-ok { fill: var(--boja-ok); }
+.svg-d-alarm { fill: var(--boja-alarm); }
+.svg-grafikon .svg-alarm-znak { fill: var(--boja-alarm); font-weight: var(--tezina-jaka); font-size: var(--font-md); }
+.svg-nula { stroke: var(--boja-tekst-sivi); stroke-width: 1.5; }
+.legenda-boja.ocekivano { background: var(--boja-osnova); }
+.legenda-boja.izmjereno { background: var(--boja-akcenat); }
+.legenda-boja.simulirano { background: repeating-linear-gradient(45deg, var(--boja-simulirano) 0 2px, var(--boja-simulirano-pozadina) 2px 5px); border: 1px solid var(--boja-simulirano); }
+.legenda-boja.d-ok { background: var(--boja-ok); }
+.legenda-boja.d-alarm { background: var(--boja-alarm); }
+
+/* ===================================================================== 18. DISKRETNE ANIMACIJE */
 .pojava { animation: pojava var(--pojava) both; }
 .pojava:nth-child(2) { animation-delay: 80ms; }
 .pojava:nth-child(3) { animation-delay: 160ms; }

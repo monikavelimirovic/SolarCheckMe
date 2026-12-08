@@ -4,27 +4,6 @@
 
 // ===================================================================== A1: FORMA U KORACIMA
 
-// Provjera broja u polju (granice su u data-min / data-max, iste kao na serveru).
-// Vraća true ako je ispravno; inače prikaže poruku ispod polja.
-function provjeriPolje(polje) {
-    const greska = document.getElementById(polje.id + 'Greska');
-    const tekst = polje.value.trim();
-    const vrijednost = Number(tekst.replace(',', '.'));
-    const min = Number(polje.dataset.min);
-    const max = Number(polje.dataset.max);
-    let poruka = '';
-    if (tekst === '') {
-        poruka = 'Ovo polje je obavezno.';
-    } else if (!Number.isFinite(vrijednost)) {
-        poruka = 'Unesite broj (decimale sa zarezom ili tačkom, npr. 5,5).';
-    } else if (vrijednost < min || vrijednost > max) {
-        poruka = `Unesite broj od ${String(min).replace('.', ',')} do ${broj(max, 0)}.`;
-    }
-    greska.textContent = poruka;
-    greska.hidden = !poruka;
-    polje.setAttribute('aria-invalid', poruka ? 'true' : 'false');
-    return !poruka;
-}
 
 // Provjeri sva brojčana polja jednog koraka; vraća prvo neispravno polje ili null
 function prvoNeispravno(korak) {
@@ -214,26 +193,6 @@ async function ucitajProcjenu(ulazi) {
     }
 }
 
-async function ucitajPrognozuRezultata(ulazi) {
-    const izvor = document.getElementById('izvorPrognoze');
-    const poruke = document.getElementById('porukaPrognoze');
-    const grafikon = document.getElementById('grafikonPrognoze');
-    const upit = new URLSearchParams({
-        lokacija: ulazi.lokacija, snaga: ulazi.snaga_kwp, tilt: ulazi.tilt, orijentacija: ulazi.orijentacija,
-    });
-    try {
-        const p = await api(`/api/prognoza?${upit}`);
-        izvor.replaceChildren(oznakaMeteo(p.meteoroloski));
-        prikaziPoruke(poruke, [['upozorenje', p.napomena], ['upozorenje', p.upozorenje]]);
-        crtajStubice(grafikon, p.dnevno.dani.map(d => ({ oznaka: formatirajDan(d.datum), vrijednost: d.ocekivano_kwh })),
-            'kWh', 1);
-    } catch (e) {
-        izvor.replaceChildren();
-        grafikon.replaceChildren();
-        prikaziPoruke(poruke, [['greska', e.message]]);
-    }
-}
-
 // Jedan red u poređenju: naziv, traka, kWh, razlika i značke
 function redPoredjenja(polozaj, naziv, maks) {
     const li = element('li', 'traka-red' + (polozaj.najbolje ? ' najbolje' : ''));
@@ -328,7 +287,7 @@ function pokreniRezultate() {
         `${ulazi.lokacija} · ${ulazi.snaga_kwp} kWp · nagib ${ulazi.tilt}° · ${ulazi.orijentacija}`;
 
     ucitajProcjenu(ulazi);
-    ucitajPrognozuRezultata(ulazi);
+    ucitajPrognozu(ulazi);
     const dugme = document.getElementById('dugmePoredjenje');
     dugme.addEventListener('click', () => ucitajPoredjenje(ulazi, dugme));
 }

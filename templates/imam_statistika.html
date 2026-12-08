@@ -1,0 +1,73 @@
+{% extends 'osnova.html' %}
+{% block naslov %}Statistika{% endblock %}
+
+{# NEMA upisanih brojeva: sve popunjava imam.js iz /api/mjerenja i /api/prognoza #}
+{% block sadrzaj %}
+<header class="zaglavlje-stranice">
+    <div class="nadnaslov">Već imam panele</div>
+    <h1>Statistika rada sistema</h1>
+    <div class="sazetak">
+        <span>Moj sistem: <strong id="opisSistema" class="sazetak-tekst">–</strong></span>
+        <a id="izmijeniSistem" class="dugme dugme-sporedno dugme-malo" href="{{ url_for('imam_sistem') }}">Izmijeni</a>
+    </div>
+</header>
+
+<div class="prekidac" role="group" aria-label="Period statistike">
+    <button type="button" class="prekidac-dugme" data-dana="7" aria-pressed="true">Posljednjih 7 dana</button>
+    <button type="button" class="prekidac-dugme" data-dana="30" aria-pressed="false">Posljednjih 30 dana</button>
+</div>
+
+<div id="porukaStatistika" role="alert"></div>
+
+{# Prazno stanje #}
+<section id="praznoStatistika" class="kartica prazno" hidden>
+    {% set soli_klasa = '' %}{% include 'dijelovi/soli.html' %}
+    <p class="oblacic">Još nema unesenih mjerenja<span id="praznoPeriod"></span>.</p>
+    <p><a id="linkUnos" class="dugme" href="{{ url_for('imam_pracenje') }}">Unesi prvo mjerenje <span aria-hidden="true">→</span></a></p>
+</section>
+
+<div id="sadrzajStatistike" aria-busy="true">
+    <section class="kartice-stat kartice-tri" aria-label="Sažetak perioda">
+        {% for id, naziv in [('brojAlarma', 'dana sa alarmom'), ('brojOk', 'dana bez alarma'), ('brojUnosa', 'dana sa unosom')] %}
+        <div class="kartica kartica-stat pojava">
+            <span class="kartica-broj" id="{{ id }}"><span class="skeleton skeleton-kratko"></span></span>
+            <span class="kartica-opis">{{ naziv }}</span>
+        </div>
+        {% endfor %}
+    </section>
+    <p id="napomenaSimulirano" class="poruka poruka-info" hidden></p>
+
+    <section class="kartica sekcija" aria-labelledby="naslovPoredjenjeDana">
+        <div class="kartica-zaglavlje">
+            <h2 id="naslovPoredjenjeDana">Očekivano i izmjereno po danima</h2>
+        </div>
+        <div id="grafikonDani" class="grafikon"><span class="skeleton skeleton-grafikon"></span></div>
+    </section>
+
+    <section class="kartica sekcija" aria-labelledby="naslovOdstupanje">
+        <div class="kartica-zaglavlje">
+            <h2 id="naslovOdstupanje">Odstupanje D po danima</h2>
+            <span class="oznaka oznaka-procjena">Procjena</span>
+        </div>
+        <p class="kartica-opis">D = (očekivano − izmjereno) / očekivano × 100. Iznad granice od {{ prag }} % je alarm.</p>
+        <div id="grafikonOdstupanje" class="grafikon"><span class="skeleton skeleton-grafikon"></span></div>
+    </section>
+
+    <section class="kartica sekcija" aria-labelledby="naslovTabela">
+        <h2 id="naslovTabela">Sva mjerenja u periodu</h2>
+        <div class="tabela-okvir" id="tabelaMjerenja"></div>
+    </section>
+</div>
+
+<section class="kartica sekcija" aria-labelledby="naslovPrognoza">
+    <div class="kartica-zaglavlje">
+        <h2 id="naslovPrognoza">Očekivana proizvodnja narednih 7 dana</h2>
+        <span class="oznaka oznaka-procjena">Procjena</span>
+    </div>
+    <p class="kartica-opis" id="izvorPrognoze"></p>
+    <div id="porukaPrognoze"></div>
+    <div id="grafikonPrognoze" class="grafikon"><span class="skeleton skeleton-grafikon"></span></div>
+</section>
+{% endblock %}
+
+{% block skripte %}<script src="{{ url_for('static', filename='js/imam.js') }}"></script>{% endblock %}

@@ -1,0 +1,81 @@
+{% extends 'osnova.html' %}
+{% block naslov %}Praćenje rada{% endblock %}
+
+{% block sadrzaj %}
+<header class="zaglavlje-stranice">
+    <div class="nadnaslov">Već imam panele</div>
+    <h1>Da li sistem radi kako treba?</h1>
+    <div class="sazetak">
+        <span>Moj sistem: <strong id="opisSistema" class="sazetak-tekst">–</strong></span>
+        <a id="izmijeniSistem" class="dugme dugme-sporedno dugme-malo" href="{{ url_for('imam_sistem') }}">Izmijeni</a>
+    </div>
+</header>
+
+<form id="formaPracenje" class="kartica forma-koraci" novalidate>
+    <div class="polje">
+        <label for="datum">Dan</label>
+        <input id="datum" name="datum" type="date" required aria-describedby="datumPomoc datumGreska">
+        <small id="datumPomoc">Danas ili neki raniji dan za koji imamo meteorološke podatke.</small>
+        <p class="polje-greska" id="datumGreska" hidden></p>
+    </div>
+
+    <fieldset class="izbor-nacina">
+        <legend class="legend-mala">Šta unosite?</legend>
+        <label class="radio">
+            <input type="radio" name="nacin" value="izmjereno" checked>
+            <span>Izmjerenu proizvodnju (sa invertora ili brojila)</span>
+        </label>
+        <label class="radio">
+            <input type="radio" name="nacin" value="simulacija">
+            <span>Simuliraj gubitak <small>(za testiranje alarma, nije stvarno mjerenje)</small></span>
+        </label>
+    </fieldset>
+
+    <div class="polje" id="poljeIzmjereno">
+        <label for="izmjereno">Izmjerena proizvodnja tog dana (kWh)</label>
+        <input id="izmjereno" name="izmjereno_kwh" type="text" inputmode="decimal" autocomplete="off"
+               data-min="0" data-max="2400" aria-describedby="izmjerenoGreska">
+        <p class="polje-greska" id="izmjerenoGreska" hidden></p>
+    </div>
+    <div class="polje" id="poljeGubitak" hidden>
+        <label for="gubitak">Simulirani gubitak (%)</label>
+        <input id="gubitak" name="simuliraj_gubitak" type="text" inputmode="decimal" autocomplete="off"
+               value="30" data-min="0" data-max="100" aria-describedby="gubitakPomoc gubitakGreska">
+        <small id="gubitakPomoc">Npr. 30 znači da je „izmjereno" 30 % manje od očekivanog. Alarm je iznad {{ prag }} %.</small>
+        <p class="polje-greska" id="gubitakGreska" hidden></p>
+    </div>
+
+    <div class="forma-dugmad">
+        <button type="submit" class="dugme" id="dugmeProvjeri">Provjeri <span aria-hidden="true">→</span></button>
+    </div>
+</form>
+
+<div id="porukaPracenje" role="alert"></div>
+
+{# Rezultat provjere: status OK / ALARM (ikona + tekst + boja) — popunjava imam.js #}
+<section id="rezultatPracenje" class="kartica sekcija rezultat-pracenja" aria-live="polite" hidden>
+    <div id="statusAlarma"></div>
+    <div class="kartice-stat kartice-tri">
+        <div class="kartica-stat">
+            <span class="kartica-opis">Očekivana proizvodnja</span>
+            <span class="kartica-broj" id="ocekivanoKwh"></span>
+            <span class="oznaka oznaka-procjena">Procjena</span>
+        </div>
+        <div class="kartica-stat">
+            <span class="kartica-opis" id="izmjerenoNaslov">Izmjerena proizvodnja</span>
+            <span class="kartica-broj" id="izmjerenoKwh"></span>
+            <span id="izmjerenoOznaka"></span>
+        </div>
+        <div class="kartica-stat">
+            <span class="kartica-opis">Odstupanje D (prag {{ prag }} %)</span>
+            <span class="kartica-broj" id="odstupanje"></span>
+            <span class="oznaka oznaka-procjena">Procjena</span>
+        </div>
+    </div>
+    <p class="kartica-opis" id="izvorPracenje"></p>
+    <div id="napomenePracenje"></div>
+    <p><a id="linkStatistika" href="{{ url_for('imam_statistika') }}">Pogledaj statistiku <span aria-hidden="true">→</span></a></p>
+</section>
+{% endblock %}
+
+{% block skripte %}<script src="{{ url_for('static', filename='js/imam.js') }}"></script>{% endblock %}

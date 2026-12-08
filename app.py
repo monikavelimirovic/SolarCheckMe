@@ -17,7 +17,7 @@ from config import (LOKACIJE, NAGIBI, ORIJENTACIJE, PR, UDIO_DIREKTNE_POTROSNJE,
                     GODINA_PROCJENE, PROGNOZA_STARA_NAKON_H, PRAG_ALARMA, ZIMSKI_POMAK_S)
 from baza.baza import (PUTANJA_BAZE, kreiraj_bazu, procitaj_satne_podatke,
                        broj_satnih_zapisa, procitaj_posljednje_preuzimanje,
-                       procitaj_preuzimanje)
+                       procitaj_preuzimanje, sacuvaj_mjerenje, procitaj_mjerenja)
 from obrada.proizvodnja import (proizvodnja_po_satima, broj_upozorenja, agregiraj,
                                 prosjek_po_satu)
 from obrada.finansije import finansijska_procjena, preporuka
@@ -153,26 +153,31 @@ def analiza():
     return redirect(url_for("planiram_unos"), code=301)
 
 
-# PRIVREMENO (dok se ne naprave stranice toka B): nove adrese vode na staru stranicu.
+# ---------------------------------------------------------------- TOK B: "Već imam panele"
+# Sistem (lokacija, snaga, nagib, orijentacija) je u adresi (?lokacija=...) i u localStorage
+# preglednika — server ga ne pamti. Podatke stranicama daju /api/pracenje i /api/mjerenja.
+
 @app.get("/imam/sistem")
 def imam_sistem():
-    return redirect(url_for("pracenje"))
+    return render_template("imam_sistem.html", stranica="imam_sistem", tok="imam",
+                           lokacije=list(LOKACIJE), nagibi=NAGIBI,
+                           orijentacije=list(ORIJENTACIJE), unos=request.args)
 
 
 @app.get("/imam/pracenje")
 def imam_pracenje():
-    return redirect(url_for("pracenje"))
+    return prikazi_stranicu("imam_pracenje.html", "imam_pracenje", tok="imam")
 
 
 @app.get("/imam/statistika")
 def imam_statistika():
-    return redirect(url_for("pracenje"))
-
+    return prikazi_stranicu("imam_statistika.html", "imam_statistika", tok="imam")
 
 
 @app.get("/pracenje")
 def pracenje():
-    return prikazi_stranicu("pracenje.html", "pracenje")
+    # Stara adresa (prije podjele na tokove) — trajno preusmjerenje
+    return redirect(url_for("imam_pracenje"), code=301)
 
 
 # ---------------------------------------------------------------- API RUTE (JSON)
@@ -404,6 +409,7 @@ def api_pracenje():
     tilt = provjeri_nagib(podaci.get("tilt", 30))
     azimuth = provjeri_orijentaciju(podaci.get("orijentacija", "jug"))
     datum = provjeri_datum(podaci.get("datum"))
+    sistem_tilt, sistem_azimuth = tilt, azimuth  # položaj korisnikovog sistema (za čuvanje)
 
     ima_izmjereno = podaci.get("izmjereno_kwh") not in (None, "")
     ima_simulaciju = podaci.get("simuliraj_gubitak") not in (None, "")
@@ -450,6 +456,19 @@ def api_pracenje():
         if starost:
             upozorenja.append(starost)
 
+    # Čuvanje za statistiku (B3). Ne čuvamo kad bi statistika bila pogrešna:
+    # očekivanje za drugi položaj (30°/jug) ili budući dan (simulacija iz prognoze).
+    if (tilt, azimuth) != (sistem_tilt, sistem_azimuth):
+        sacuvano = {"sacuvano": False, "razlog": "Mjerenje nije sačuvano u statistiku jer očekivana "
+                    "proizvodnja nije izračunata za položaj vašeg sistema."}
+    elif datum > danas.isoformat():
+        sacuvano = {"sacuvano": False, "razlog": "Simulacije za buduće dane se ne čuvaju u statistiku."}
+    else:
+        sacuvaj_mjerenje(lokacija, snaga, tilt, azimuth, datum, round(izmjereno["kwh"], 2),
+                         izmjereno["vrsta"], round(ocekivano, 2),
+                         datetime.now(timezone.utc).isoformat(), putanja=baza())
+        sacuvano = {"sacuvano": True, "razlog": None}
+
     return jsonify({
         "lokacija": lokacija, "datum": datum, "snaga_kwp": snaga, "tilt": tilt,
         "orijentacija": naziv_orijentacije(azimuth),
@@ -461,6 +480,52 @@ def api_pracenje():
         "izmjereno": {"oznaka": izmjereno["vrsta"], "kwh": round(izmjereno["kwh"], 2),
                       "napomena": izmjereno["napomena"]},
         "alarm": alarm,
+        "statistika": sacuvano,
+    })
+
+
+@app.get("/api/mjerenja")
+def api_mjerenja():
+    """Sačuvana mjerenja jednog sistema za posljednjih 7 ili 30 dana (do danas).
+
+    D i alarm se računaju SADA (obrada/alarm.py), ne čitaju se iz baze.
+    """
+    lokacija = provjeri_lokaciju(request.args.get("lokacija"))
+    snaga = procitaj_broj(request.args.get("snaga"), "Snaga sistema (kWp)", 0.1, 100)
+    tilt = provjeri_nagib(request.args.get("tilt", 30))
+    azimuth = provjeri_orijentaciju(request.args.get("orijentacija", "jug"))
+    dana = request.args.get("dana", "7")
+    if dana not in ("7", "30"):
+        return greska("Period može biti 7 ili 30 dana.", 400)
+    dana = int(dana)
+
+    danas = danas_zimsko()
+    od = (danas - timedelta(days=dana - 1)).isoformat()
+    redovi = procitaj_mjerenja(lokacija, snaga, tilt, azimuth, od, danas.isoformat(), putanja=baza())
+
+    mjerenja = []
+    for red in redovi:
+        alarm = provjeri_alarm(red["ocekivano_kwh"], red["izmjereno_kwh"])
+        mjerenja.append({
+            "datum": red["datum"],
+            "ocekivano": {"oznaka": "procjena", "kwh": red["ocekivano_kwh"]},
+            "izmjereno": {"oznaka": red["vrsta"], "kwh": red["izmjereno_kwh"]},
+            "D": alarm["D"], "status": alarm["status"],
+        })
+
+    return jsonify({
+        "lokacija": lokacija, "snaga_kwp": snaga, "tilt": tilt,
+        "orijentacija": naziv_orijentacije(azimuth),
+        "period": {"od": od, "do": danas.isoformat(), "dana": dana},
+        "prag": PRAG_ALARMA,
+        "napomena_vrijeme": NAPOMENA_VRIJEME,
+        "mjerenja": mjerenja,
+        "ukupno": {
+            "dana_sa_unosom": len(mjerenja),
+            "alarma": sum(1 for m in mjerenja if m["status"] == "ALARM"),
+            "dana_bez_alarma": sum(1 for m in mjerenja if m["status"] == "OK"),
+            "simuliranih": sum(1 for m in mjerenja if m["izmjereno"]["oznaka"] == "simulirano"),
+        },
     })
 
 

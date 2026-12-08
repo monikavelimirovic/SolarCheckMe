@@ -137,6 +137,52 @@ function crtajStubice(kontejner, stavke, jedinica, decimale = 0) {
     kontejner.replaceChildren(element('p', 'napomena-mala', `Jedinica: ${jedinica}`), stubici, oznake, zaCitac);
 }
 
+// ===================================================================== ZAJEDNIČKO ZA FORME I PROGNOZU
+
+// Provjera broja u polju (granice su u data-min / data-max, iste kao na serveru).
+// Vraća true ako je ispravno; inače prikaže poruku ispod polja.
+function provjeriPolje(polje) {
+    const greska = document.getElementById(polje.id + 'Greska');
+    const tekst = polje.value.trim();
+    const vrijednost = Number(tekst.replace(',', '.'));
+    const min = Number(polje.dataset.min);
+    const max = Number(polje.dataset.max);
+    let poruka = '';
+    if (tekst === '') {
+        poruka = 'Ovo polje je obavezno.';
+    } else if (!Number.isFinite(vrijednost)) {
+        poruka = 'Unesite broj (decimale sa zarezom ili tačkom, npr. 5,5).';
+    } else if (vrijednost < min || vrijednost > max) {
+        poruka = `Unesite broj od ${String(min).replace('.', ',')} do ${broj(max, 0)}.`;
+    }
+    greska.textContent = poruka;
+    greska.hidden = !poruka;
+    polje.setAttribute('aria-invalid', poruka ? 'true' : 'false');
+    return !poruka;
+}
+
+// Očekivana proizvodnja narednih 7 dana (tok A i tok B). ulazi: {lokacija, snaga_kwp, tilt, orijentacija}
+// Stranica mora imati elemente #izvorPrognoze, #porukaPrognoze i #grafikonPrognoze.
+async function ucitajPrognozu(ulazi) {
+    const izvor = document.getElementById('izvorPrognoze');
+    const poruke = document.getElementById('porukaPrognoze');
+    const grafikon = document.getElementById('grafikonPrognoze');
+    const upit = new URLSearchParams({
+        lokacija: ulazi.lokacija, snaga: ulazi.snaga_kwp, tilt: ulazi.tilt, orijentacija: ulazi.orijentacija,
+    });
+    try {
+        const p = await api(`/api/prognoza?${upit}`);
+        izvor.replaceChildren(oznakaMeteo(p.meteoroloski));
+        prikaziPoruke(poruke, [['upozorenje', p.napomena], ['upozorenje', p.upozorenje]]);
+        crtajStubice(grafikon, p.dnevno.dani.map(d => ({ oznaka: formatirajDan(d.datum), vrijednost: d.ocekivano_kwh })),
+            'kWh', 1);
+    } catch (e) {
+        izvor.replaceChildren();
+        grafikon.replaceChildren();
+        prikaziPoruke(poruke, [['greska', e.message]]);
+    }
+}
+
 // ===================================================================== PAMĆENJE U PREGLEDNIKU (localStorage)
 // U privatnom režimu ili kad je isključen, localStorage baca grešku -> zato uvijek try/catch.
 // Čuvamo samo izbor režima i parametre sistema; nikakve lične podatke.

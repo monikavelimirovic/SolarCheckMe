@@ -127,3 +127,30 @@ def test_isti_sat_ljeti_i_zimi_je_jedan_red(tmp_path):
     sacuvaj_satne_podatke(pid, "Podgorica", 30, 0, zima, "prognoza", 3600, putanja=putanja)
     redovi = procitaj_satne_podatke("Podgorica", "2026-07-01", "2026-07-01", putanja=putanja)
     assert [(r["vrijeme"], r["zracenje_nagnuto"]) for r in redovi] == [("2026-07-01T12:00", 790.0)]
+
+
+# ---------- tabela mjerenja
+
+def test_mjerenje_upis_zamjena_i_citanje(tmp_path):
+    from baza.baza import sacuvaj_mjerenje, procitaj_mjerenja
+    putanja = nova_baza(tmp_path)
+    sistem = ("Podgorica", 5.0, 30, 0)
+    sacuvaj_mjerenje(*sistem, "2026-12-07", 10.0, "uneseno", 18.0, "2026-12-07T18:00:00+00:00", putanja=putanja)
+    sacuvaj_mjerenje(*sistem, "2026-12-08", 12.6, "simulirano", 18.0, "2026-12-08T12:00:00+00:00", putanja=putanja)
+    # Isti dan ponovo -> zamjena, ne novi red
+    sacuvaj_mjerenje(*sistem, "2026-12-07", 16.0, "uneseno", 18.5, "2026-12-07T19:00:00+00:00", putanja=putanja)
+    # Drugi sistem (6 kWp) se ne smije pojaviti
+    sacuvaj_mjerenje("Podgorica", 6.0, 30, 0, "2026-12-07", 1.0, "uneseno", 2.0, "x", putanja=putanja)
+
+    redovi = procitaj_mjerenja(*sistem, "2026-12-01", "2026-12-08", putanja=putanja)
+    assert [(r["datum"], r["izmjereno_kwh"], r["ocekivano_kwh"], r["vrsta"]) for r in redovi] == [
+        ("2026-12-07", 16.0, 18.5, "uneseno"), ("2026-12-08", 12.6, 18.0, "simulirano")]
+    assert procitaj_mjerenja(*sistem, "2026-12-08", "2026-12-08", putanja=putanja)[0]["datum"] == "2026-12-08"
+
+
+def test_mjerenje_nepoznata_vrsta_odbijena(tmp_path):
+    import sqlite3
+    from baza.baza import sacuvaj_mjerenje
+    putanja = nova_baza(tmp_path)
+    with pytest.raises(sqlite3.IntegrityError):
+        sacuvaj_mjerenje("Podgorica", 5.0, 30, 0, "2026-12-08", 10.0, "senzor", 18.0, "x", putanja=putanja)
