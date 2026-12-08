@@ -61,6 +61,7 @@
     --boja-skeleton-sjaj: #F7F8F3;
     --boja-soli-obraz: #F28C6B;
     --boja-soli-lice: #3A2A12;
+    --boja-staklo: rgba(255, 255, 255, 0.88);   /* kartica teksta preko ilustracije na Početnoj */
     --maska-vidljivo: #000;            /* alfa maska: neprozirni dio (nije boja na ekranu) */
 
     /* Razmaci (skala od 4 px) */
@@ -345,29 +346,31 @@ main { flex: 1; padding: var(--razmak-6) 0 var(--razmak-8); }
 }
 
 /* ===================================================================== 12. POČETNA */
-/* Uvod (hero): tekst lijevo, ilustracija kuće sa panelima desno (iz prototipa) */
-.hero { position: relative; display: flex; flex-direction: column; margin-bottom: var(--razmak-6); }
-.hero-tekst { position: relative; z-index: 1; max-width: 36rem; }
+/* Uvod (hero): zaobljeni okvir sa ilustracijom kuće iz prototipa.
+   Telefon: tekst u bijeloj kartici, slika ispod njega.
+   Širi ekran: slika je pozadina cijelog okvira, a tekst stoji u svijetloj, blago providnoj
+   kartici preko nje, pa je uvijek čitljiv bez obzira šta je iza. */
+.hero {
+    position: relative; display: flex; flex-direction: column; margin-bottom: var(--razmak-6);
+    border-radius: var(--zaobljenje-veliko); overflow: hidden;
+    background: var(--boja-pozadina); border: 1px solid var(--boja-ivica-kartice); box-shadow: var(--sjenka-kartica);
+}
+.hero-tekst { position: relative; z-index: 1; padding: var(--razmak-5); background: var(--boja-pozadina); }
 .hero h1 { font-size: var(--font-naslov-veliki); line-height: 1.14; margin-bottom: var(--razmak-4); }
 .hero-tekst > p { font-size: var(--font-md); color: var(--boja-tekst-sivi); }
-.hero-slika { height: 12rem; margin: 0 calc(-1 * var(--razmak-4)) 0; pointer-events: none; user-select: none; overflow: hidden; }
+.hero-slika { height: 12rem; pointer-events: none; user-select: none; overflow: hidden; }
 .hero-slika svg { width: 100%; height: 100%; display: block; }
 .soli-pozdrav { display: flex; align-items: center; gap: var(--razmak-3); margin-top: var(--razmak-2); }
 .soli-pozdrav .soli { width: 3.5rem; height: 3.5rem; flex: none; }
-/* Široki ekran: tekst i slika u dvije odvojene kolone (grid), pa se nikad ne preklapaju.
-   Ispod te širine slika stoji ispod teksta. */
-@media (min-width: 72rem) {
-    .hero { display: grid; grid-template-columns: minmax(0, 31rem) minmax(0, 1fr); gap: var(--razmak-5); align-items: center; }
-    .hero-slika {
-        height: 21rem; margin: calc(-1 * var(--razmak-6)) calc(-1 * var(--razmak-6)) 0 0;
-        /* sve četiri ivice ilustracije se meko gube u pozadini (bez tvrde ivice):
-           presjek (intersect) vodoravnog i uspravnog prelaza */
-        --prelaz-vodoravno: linear-gradient(to right, transparent, var(--maska-vidljivo) var(--razmak-6), var(--maska-vidljivo) calc(100% - var(--razmak-8)), transparent);
-        --prelaz-uspravno: linear-gradient(to bottom, transparent, var(--maska-vidljivo) var(--razmak-8));
-        -webkit-mask-image: var(--prelaz-vodoravno), var(--prelaz-uspravno);
-        -webkit-mask-composite: source-in;
-        mask-image: var(--prelaz-vodoravno), var(--prelaz-uspravno);
-        mask-composite: intersect;
+.hero .oblacic { border: 1px solid var(--boja-ivica-kartice); }
+@media (min-width: 56rem) {
+    .hero { min-height: 27rem; flex-direction: row; align-items: center; padding: var(--razmak-6); background: var(--boja-stranica); }
+    .hero-slika { position: absolute; inset: 0; height: auto; }
+    .hero-tekst {
+        max-width: 33rem; padding: var(--razmak-6);
+        background: var(--boja-staklo); border-radius: var(--zaobljenje-veliko);
+        box-shadow: var(--sjenka-mala);
+        -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
     }
 }
 
