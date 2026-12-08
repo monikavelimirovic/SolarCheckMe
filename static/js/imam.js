@@ -218,10 +218,13 @@ function datumiPerioda(od, doDatuma) {
     return dani;
 }
 
-// Oznaka dana ispod ose: za 7 dana "pon 08.12.", za 30 samo svaki 5. dan "08.12."
-function oznakaDana(datum, i, ukupno) {
-    if (ukupno <= 7) return formatirajDan(datum);
-    return (ukupno - 1 - i) % 5 === 0 ? `${datum.slice(8, 10)}.${datum.slice(5, 7)}.` : '';
+// Oznaka dana ispod ose. korak = širina jednog dana u pikselima.
+// Ima li mjesta (široki ekran, 7 dana): "pon 08.12.". Inače kratko "08.12." i samo svaki n-ti dan
+// (računato od posljednjeg), da se oznake ne preklapaju: za 30 dana najmanje svaki 5. dan.
+function oznakaDana(datum, i, ukupno, korak) {
+    if (ukupno <= 7 && korak >= 70) return formatirajDan(datum);
+    const svakiNti = Math.max(ukupno <= 7 ? 1 : 5, Math.ceil(44 / korak));
+    return (ukupno - 1 - i) % svakiNti === 0 ? `${datum.slice(8, 10)}.${datum.slice(5, 7)}.` : '';
 }
 
 function legenda(stavke) {
@@ -236,7 +239,7 @@ function legenda(stavke) {
 
 // Očekivano vs izmjereno: dva stubića po danu. Simulirani dan je šrafiran i označen "sim.".
 function crtajDane(kontejner, dani, mapa) {
-    const S = 720, V = 260, L = 56, D = 8, G = 24, Dn = 34;
+    const S = sirinaGrafikona(kontejner), V = 270, L = 56, D = 8, G = 36, Dn = 34;
     const vrijednosti = [...mapa.values()].flatMap(m => [m.ocekivano.kwh, m.izmjereno.kwh]);
     const maksY = lijepiMaksimum(Math.max(...vrijednosti));
     const korak = (S - L - D) / dani.length;
@@ -246,8 +249,8 @@ function crtajDane(kontejner, dani, mapa) {
     let svg = `<svg class="svg-grafikon" viewBox="0 0 ${S} ${V}" aria-hidden="true">` +
         '<defs><pattern id="srafura" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">' +
         '<rect class="svg-sim-pozadina" width="6" height="6"/><line class="svg-sim-linija" x1="0" y1="0" x2="0" y2="6"/></pattern></defs>';
-    for (let i = 0; i <= 4; i++) {
-        const v = maksY * i / 4;
+    for (let i = 0; i <= 5; i++) {   // 5 podjela, kao u lijepiMaksimum: okrugle vrijednosti
+        const v = maksY * i / 5;
         svg += `<line class="svg-mreza" x1="${L}" x2="${S - D}" y1="${y(v)}" y2="${y(v)}"/>` +
                `<text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${broj(v, 0)}</text>`;
     }
@@ -262,7 +265,7 @@ function crtajDane(kontejner, dani, mapa) {
                 svg += `<text class="svg-sim-tekst" x="${sredina + sirina / 2}" y="${y(m.izmjereno.kwh) - 6}" text-anchor="middle">sim.</text>`;
             }
         }
-        const oznaka = oznakaDana(datum, i, dani.length);
+        const oznaka = oznakaDana(datum, i, dani.length, korak);
         if (oznaka) svg += `<text x="${sredina}" y="${V - Dn + 20}" text-anchor="middle">${oznaka}</text>`;
     });
     svg += `<text x="${L - 8}" y="${G - 10}" text-anchor="end">kWh</text></svg>`;
@@ -280,7 +283,7 @@ function crtajDane(kontejner, dani, mapa) {
 
 // Odstupanje D po danima, sa isprekidanom granicom alarma. Alarm ima i znak "!" (ne samo boju).
 function crtajOdstupanje(kontejner, dani, mapa, prag) {
-    const S = 720, V = 260, L = 56, D = 8, G = 24, Dn = 34;
+    const S = sirinaGrafikona(kontejner), V = 260, L = 56, D = 8, G = 24, Dn = 34;
     const vrijednosti = [...mapa.values()].map(m => m.D).filter(d => d !== null);
     const maksY = Math.max(prag + 10, ...vrijednosti.map(d => d + 5));
     const minY = Math.min(0, ...vrijednosti.map(d => d - 5));
@@ -294,8 +297,7 @@ function crtajOdstupanje(kontejner, dani, mapa, prag) {
         svg += `<line class="${v === 0 ? 'svg-nula' : 'svg-mreza'}" x1="${L}" x2="${S - D}" y1="${y(v)}" y2="${y(v)}"/>` +
                `<text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${v} %</text>`;
     }
-    svg += `<line class="svg-ulaganje" x1="${L}" x2="${S - D}" y1="${y(prag)}" y2="${y(prag)}"/>` +
-           `<text class="svg-natpis" x="${S - D}" y="${y(prag) - 8}" text-anchor="end">granica alarma ${prag} %</text>`;
+    svg += `<line class="svg-ulaganje" x1="${L}" x2="${S - D}" y1="${y(prag)}" y2="${y(prag)}"/>`;   // granica je opisana u legendi i na osi
     dani.forEach((datum, i) => {
         const sredina = L + (i + 0.5) * korak;
         const m = mapa.get(datum);
@@ -305,7 +307,7 @@ function crtajOdstupanje(kontejner, dani, mapa, prag) {
             svg += `<rect class="${alarm ? 'svg-d-alarm' : 'svg-d-ok'}" x="${sredina - sirina / 2}" y="${vrh}" width="${sirina}" height="${Math.abs(y(m.D) - y(0))}" rx="2"/>`;
             if (alarm) svg += `<text class="svg-alarm-znak" x="${sredina}" y="${vrh - 6}" text-anchor="middle">!</text>`;
         }
-        const oznaka = oznakaDana(datum, i, dani.length);
+        const oznaka = oznakaDana(datum, i, dani.length, korak);
         if (oznaka) svg += `<text x="${sredina}" y="${V - Dn + 20}" text-anchor="middle">${oznaka}</text>`;
     });
     svg += '</svg>';

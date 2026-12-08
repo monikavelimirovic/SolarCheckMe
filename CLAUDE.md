@@ -51,7 +51,13 @@ Studentski projekat: Jovana Ljepavić i Monika Velimirović, UDG FIST, predmet S
 - `pytest`: samo za testiranje koda, ne ulazi u aplikaciju.
 - Grafikoni: prvo pokušaj običnim JavaScript-om (`<canvas>` ili CSS stubići). Ako je to previše komplikovano, predloži Chart.js preko CDN-a i **pitaj prije nego ga uvedeš**.
 
-**Važno:** posao nije pisanje aplikacije od nule. Treba **nadograditi postojeće Python skripte i povezati postojeći HTML prototip** sa Flask backendom i SQLite bazom. Prototip je trenutno samo vizuelni koncept i nije povezan sa Pythonom. Zadrži njegov izgled i tok ekrana (Početna → Analiza → Praćenje rada → Alarm).
+**Važno:** posao nije pisanje aplikacije od nule. Python skripte su nadograđene u module, a HTML prototip je povezan sa Flask backendom i SQLite bazom. Izgled prati prototip (krem pozadina, bijele kartice, svijetli bočni meni, tamnozelena i zlatna), a tok ekrana je podijeljen na **dva toka za dva tipa korisnika**:
+
+- Početna `/` → izbor režima („Planiram ugradnju panela" / „Već imam panele"), pamti se u `localStorage`
+- **Tok A:** `/planiram/unos` (forma u 3 koraka) → `/planiram/rezultati` (kartice, grafikoni, poređenje položaja, prognoza)
+- **Tok B:** `/imam/sistem` → `/imam/pracenje` (OK/ALARM) → `/imam/statistika` (7/30 dana)
+- `/o-podacima`: izvori, formule, pretpostavke, ograničenja, privatnost
+- Stare adrese `/analiza` i `/pracenje` trajno (301) preusmjeravaju na `/planiram/unos` i `/imam/pracenje`.
 
 ## Izvori podataka
 
@@ -118,18 +124,20 @@ SolarCheckME/
 │   └── alarm.py              # odstupanje i simulator
 ├── osvjezavanje.py           # Faza 3 — automatsko preuzimanje svakog sata
 ├── app.py                    # Faza 5 — Flask
-├── templates/                # HTML stranice
+├── validacija_unosa.py       # provjera korisničkog unosa
+├── preuzmi_istoriju.py       # ERA5 za 2025. (obezbijedi_istoriju)
+├── templates/                # osnova.html + stranice; dijelovi/ (Soli, ilustracija kuće)
 ├── static/
-│   ├── css/stil.css
-│   └── js/app.js
+│   ├── css/stil.css          # dizajn sistem: vrijednosti SAMO u :root
+│   ├── js/app.js             # zajedničko: API, pamćenje, navigacija, grafikoni, Početna
+│   ├── js/planiram.js        # tok A
+│   ├── js/imam.js            # tok B
+│   └── fonts/                # Inter (woff2, latin + latin-ext) + OFL.txt
 ├── podaci/
 │   ├── sirovi/               # sirovi JSON odgovori (ne commitovati)
 │   └── solarcheck.db         # SQLite baza (ne commitovati)
-└── tests/
-    ├── test_validacija.py
-    ├── test_proizvodnja.py
-    ├── test_finansije.py
-    └── test_alarm.py
+└── tests/                    # pytest: validacija, proizvodnja, finansije, alarm, baza,
+                              # api, stranice, istorija, open_meteo, osvjezavanje
 ```
 
 ## Pokretanje (Windows, VS Code terminal)
@@ -159,6 +167,15 @@ python app.py
   - `preuzmi_istoriju()` prima `tilt` i `azimuth` i ne preuzima ponovo ono što već postoji u bazi.
 - **Istorijski model:** šaljemo `models=era5` (kao stara skripta i prezentacija), jer je podrazumijevani "Best match" mješavina više modela.
 
+- **Dva toka i adrese (Korak 3):** vidi „Važno" gore. Ulazi toka A i sistem toka B prenose se **u adresi** (`?lokacija=...`), a `localStorage` služi samo za pamćenje između posjeta (uvijek u `try/catch`). Zato sve radi i u privatnom režimu; B1 tada kaže da se sistem neće zapamtiti.
+- **Tabela `mjerenja` (tok B):** `lokacija, snaga_kwp, tilt, azimuth, datum, izmjereno_kwh, vrsta ('uneseno'/'simulirano', CHECK), ocekivano_kwh, uneseno_utc`, `UNIQUE(lokacija, snaga_kwp, tilt, azimuth, datum)` + upsert (novi unos za isti dan zamjenjuje stari).
+  - D i alarm se **ne čuvaju**, nego se računaju pri čitanju (`/api/mjerenja`).
+  - `/api/pracenje` **ne čuva** unos kad je očekivanje izračunato za rezervni položaj 30°/jug ili za budući dan (i kaže to korisniku).
+  - Bez naloga i ličnih podataka: dva korisnika sa istim parametrima sistema vide ista mjerenja. To je **prihvaćeno ograničenje**, upisano u README i na `/o-podacima`.
+- **Poređenje položaja (`GET /api/poredjenje`):** 9 kombinacija (5 nagiba za izabranu orijentaciju + 5 orijentacija za izabrani nagib). Na A2 se pokreće **tek na klik** „Uporedi položaje", uz poruku da prvi put može potrajati do 30 s. Poslije prve mrežne greške ruta ne pokušava dalje preuzimanje, nego koristi samo bazu.
+- **Dizajn sistem:** paleta „Maslina i sunce" (tamnozelena osnova, zlatni akcenat, krem pozadina), približena prototipu. Boje, razmaci, zaobljenja, sjenke i veličine fonta postoje **samo u `:root`** u `stil.css` (test to provjerava). Kontrast teksta ≥ 4,5:1; alarm nikad samo bojom; vidljiv fokus; poštuje „smanji animacije". Grafikoni su običan HTML/CSS i SVG, bez biblioteka.
+- **Font:** Inter, serviran lokalno iz `static/fonts/` (privatnost, radi bez interneta), 400/600/800, podskupovi `latin` + `latin-ext` (č, ć, š, ž, đ su u `latin-ext`), licenca `OFL.txt`. Tabelarne cifre (`tabular-nums`) u karticama i tabelama.
+- **Brojevi na stranicama:** nijedan rezultat nije upisan u šablon. Rezultati dolaze iz API-ja; na `/o-podacima` vrijednosti dolaze iz `config.py`, a primjeri se računaju funkcijama aplikacije. Povrat se prikazuje na jednu decimalu.
 - **Vrijeme u bazi (prije Faze 5):** sva vremena čuvamo u **zimskom vremenu (UTC+1)** cijele godine. Open-Meteo daje jedan fiksni pomak za cijeli odgovor (onaj koji važi u trenutku zahtjeva: zimi +1, ljeti +2). Provjereno na podacima za 2025: 30.03. ima sat 02:00, 26.10. ima 24 sata, svih 8.760 sati jedinstveno, vrh zračenja u 12 h i ljeti. Pri upisu se vrijeme pretvara pomoću `utc_offset_seconds` iz odgovora (`u_zimsko_vrijeme()` u `baza/baza.py`). U interfejsu i README piše: "Sva vremena su prikazana u zimskom vremenu (UTC+1)."
 
 **Otvoreno:**

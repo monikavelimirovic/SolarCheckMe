@@ -101,6 +101,12 @@ function formatirajDan(datum) {
 
 // ===================================================================== GRAFIKONI (zajednički)
 
+// Širina SVG grafikona = stvarna širina kontejnera, pa je 1 jedinica = 1 piksel
+// i tekst na osama ostaje iste veličine kao ostali tekst (ne raste na širokom ekranu).
+function sirinaGrafikona(kontejner) {
+    return Math.max(320, Math.round(kontejner.clientWidth || 720));
+}
+
 // "Lijepa" gornja granica ose: 893 -> 1000, 17,4 -> 20
 function lijepiMaksimum(maks) {
     if (maks <= 0) return 1;

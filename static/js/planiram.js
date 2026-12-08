@@ -87,7 +87,7 @@ function opisSistema(u) {
 function crtajUstedu(kontejner, usteda, ulaganje, povrat) {
     // Prikazujemo bar 25 godina (uobičajen vijek panela), ili do malo poslije povrata (najviše 50)
     const godina = povrat ? Math.min(Math.max(25, Math.ceil(povrat) + 3), 50) : 25;
-    const S = 720, V = 300, L = 72, D = 16, G = 28, Dn = 36;   // širina, visina, margine
+    const S = sirinaGrafikona(kontejner), V = 310, L = 72, D = 16, G = 28, Dn = 46;   // širina, visina, margine
     const korak = (S - L - D) / godina;
     const maksY = lijepiMaksimum(Math.max(usteda * godina, ulaganje * 1.15));
     const y = v => G + (1 - v / maksY) * (V - G - Dn);
@@ -108,11 +108,12 @@ function crtajUstedu(kontejner, usteda, ulaganje, povrat) {
         }
     }
     svg += `<line class="svg-ulaganje" x1="${L}" x2="${S - D}" y1="${y(ulaganje)}" y2="${y(ulaganje)}"/>`;
-    svg += `<text class="svg-natpis" x="${L + 6}" y="${y(ulaganje) - 8}">Ulaganje ${broj(ulaganje, 0)} €</text>`;
+    svg += `<text class="svg-natpis" x="${L + 6}" y="${y(ulaganje) + 20}">Ulaganje ${broj(ulaganje, 0)} €</text>`;
     if (povrat && povrat <= godina) {
         svg += `<circle class="svg-tacka" cx="${x(povrat)}" cy="${y(ulaganje)}" r="7"/>`;
-        const desno = x(povrat) > S * 0.7;
-        svg += `<text class="svg-natpis" x="${x(povrat) + (desno ? -12 : 12)}" y="${y(ulaganje) + 22}" text-anchor="${desno ? 'end' : 'start'}">Povrat ≈ ${broj(povrat, 1)} god.</text>`;
+        // Natpis iznad linije, lijevo od tačke: tu su stubići još ispod ulaganja, pa se ne preklapaju
+        const lijevo = x(povrat) > S * 0.3;
+        svg += `<text class="svg-natpis" x="${x(povrat) + (lijevo ? -12 : 12)}" y="${y(ulaganje) - 12}" text-anchor="${lijevo ? 'end' : 'start'}">Povrat ≈ ${broj(povrat, 1)} god.</text>`;
     }
     svg += `<text x="${S - D}" y="${V - 4}" text-anchor="end">godina od ugradnje</text></svg>`;
 
