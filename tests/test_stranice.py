@@ -156,3 +156,35 @@ def test_statistika_ima_prazno_stanje(klijent):
     html = klijent.get("/imam/statistika").get_data(as_text=True)
     assert "Još nema unesenih mjerenja" in html
     assert 'aria-pressed="true"' in html
+
+
+# ---------------------------------------------------------------- O podacima
+
+def test_o_podacima_sadrzaj(klijent):
+    html = klijent.get("/o-podacima").get_data(as_text=True)
+    assert "Open-Meteo Forecast API" in html and "Historical Weather API (ERA5)" in html
+    assert "zimskom vremenu (UTC+1)" in html
+    assert "Mjerenja su zajednička za isti sistem" in html          # ograničenje (dogovor)
+    assert "477,31 €" in html and "10,5 god" in html                # provjera iz prezentacije
+
+
+def test_o_podacima_brojevi_nisu_upisani_rucno():
+    # Brojevi dolaze iz config.py i naših funkcija, ne iz šablona
+    with open("templates/o_podacima.html", encoding="utf-8") as f:
+        sablon = f.read()
+    for broj in ["477,31", "0,80", "0,70", "10,5", "113,65", "3,20", "6.818,75"]:
+        assert broj not in sablon
+
+
+def test_o_podacima_prati_config(klijent, monkeypatch):
+    # Promjena PR-a i praga u konfiguraciji odmah se vidi na stranici
+    monkeypatch.setattr(aplikacija, "PR", 0.75)
+    monkeypatch.setattr(aplikacija, "PRAG_ALARMA", 25)
+    html = klijent.get("/o-podacima").get_data(as_text=True)
+    assert "PR = 0,75" in html and "E = 3,00 kWh" in html
+    assert "D &gt; 25 %" in html
+
+
+@pytest.mark.parametrize("putanja", ["/", "/planiram/unos", "/imam/statistika", "/o-podacima"])
+def test_link_o_podacima_na_svakoj_stranici(klijent, putanja):
+    assert 'href="/o-podacima"' in klijent.get(putanja).get_data(as_text=True)

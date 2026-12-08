@@ -14,12 +14,14 @@ from datetime import datetime, timedelta, timezone
 from flask import Flask, jsonify, redirect, request, render_template, url_for
 
 from config import (LOKACIJE, NAGIBI, ORIJENTACIJE, PR, UDIO_DIREKTNE_POTROSNJE,
-                    GODINA_PROCJENE, PROGNOZA_STARA_NAKON_H, PRAG_ALARMA, ZIMSKI_POMAK_S)
+                    GODINA_PROCJENE, PROGNOZA_STARA_NAKON_H, PRAG_ALARMA, ZIMSKI_POMAK_S,
+                    INTERVAL_OSVJEZAVANJA_MIN, SATNI_PARAMETRI, MODEL_ISTORIJA,
+                    URL_PROGNOZA, URL_ISTORIJA)
 from baza.baza import (PUTANJA_BAZE, kreiraj_bazu, procitaj_satne_podatke,
                        broj_satnih_zapisa, procitaj_posljednje_preuzimanje,
                        procitaj_preuzimanje, sacuvaj_mjerenje, procitaj_mjerenja)
 from obrada.proizvodnja import (proizvodnja_po_satima, broj_upozorenja, agregiraj,
-                                prosjek_po_satu)
+                                prosjek_po_satu, ocekivana_satna_energija)
 from obrada.finansije import finansijska_procjena, preporuka
 from obrada.alarm import provjeri_alarm, simuliraj_izmjereno
 from prikupljanje import prikupi, IZVOR as IZVOR_PROGNOZA
@@ -178,6 +180,37 @@ def imam_statistika():
 def pracenje():
     # Stara adresa (prije podjele na tokove) — trajno preusmjerenje
     return redirect(url_for("imam_pracenje"), code=301)
+
+
+# ---------------------------------------------------------------- O PODACIMA
+
+@app.template_filter("broj")
+def broj_filter(x, decimale=2):
+    """Broj u našem formatu za šablone: 6818.75 -> '6.818,75', 0.8 -> '0,80'."""
+    tekst = f"{x:,.{decimale}f}"  # '6,818.75'
+    return tekst.replace(",", " ").replace(".", ",").replace(" ", ".")
+
+
+@app.get("/o-podacima")
+def o_podacima():
+    """Izvori, formule, pretpostavke i ograničenja. Ništa nije upisano ručno: vrijednosti su
+    iz config.py, a primjeri se računaju istim funkcijama koje koristi aplikacija."""
+    # Primjer iz prezentacije (Podgorica 2025, 5 kWp): ULAZI za provjeru formula
+    primjer = {"proizvodnja": 6818.75, "potrosnja": 6000, "cijena_kwh": 0.10, "cijena_sistema": 5000}
+    finansije = finansijska_procjena(primjer["proizvodnja"], primjer["potrosnja"],
+                                     primjer["cijena_kwh"], primjer["cijena_sistema"])
+    primjer_e = {"snaga": 5, "zracenje": 800}
+    primjer_e["kwh"] = ocekivana_satna_energija(primjer_e["snaga"], primjer_e["zracenje"], PR)
+    primjer_d = {"ocekivano": 18.0, "izmjereno": 12.6}
+    primjer_d["alarm"] = provjeri_alarm(primjer_d["ocekivano"], primjer_d["izmjereno"])
+
+    return render_template(
+        "o_podacima.html", stranica="o_podacima", tok=None,
+        pr=PR, udio=UDIO_DIREKTNE_POTROSNJE, prag=PRAG_ALARMA, godina=GODINA_PROCJENE,
+        interval=INTERVAL_OSVJEZAVANJA_MIN, parametri=SATNI_PARAMETRI, model=MODEL_ISTORIJA,
+        url_prognoza=URL_PROGNOZA, url_istorija=URL_ISTORIJA, broj_gradova=len(LOKACIJE),
+        nagibi=NAGIBI, orijentacije=ORIJENTACIJE, napomena_vrijeme=NAPOMENA_VRIJEME,
+        primjer=primjer, finansije=finansije, primjer_e=primjer_e, primjer_d=primjer_d)
 
 
 # ---------------------------------------------------------------- API RUTE (JSON)

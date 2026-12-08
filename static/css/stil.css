@@ -511,7 +511,20 @@ legend { font-size: var(--font-lg); font-weight: var(--tezina-jaka); color: var(
 .legenda-boja.d-ok { background: var(--boja-ok); }
 .legenda-boja.d-alarm { background: var(--boja-alarm); }
 
-/* ===================================================================== 18. DISKRETNE ANIMACIJE */
+/* ===================================================================== 18. O PODACIMA */
+.dvije-kolone { display: grid; gap: var(--razmak-5); margin-bottom: var(--razmak-4); }
+@media (min-width: 48rem) { .dvije-kolone { grid-template-columns: 1fr 1fr; } }
+code { font-family: ui-monospace, Consolas, monospace; font-size: 0.9em; background: var(--boja-povrsina); padding: 0 var(--razmak-1); border-radius: var(--zaobljenje-malo); overflow-wrap: anywhere; }
+.formula { font-size: var(--font-md); font-weight: var(--tezina-poluja); color: var(--boja-osnova); background: var(--boja-povrsina); border-left: 4px solid var(--boja-akcenat); padding: var(--razmak-3) var(--razmak-4); border-radius: var(--zaobljenje-malo); margin-bottom: var(--razmak-2); font-variant-numeric: tabular-nums; }
+.primjer { font-size: var(--font-sm); background: var(--boja-akcenat-meka); color: var(--boja-tekst); padding: var(--razmak-3) var(--razmak-4); border-radius: var(--zaobljenje-malo); font-variant-numeric: tabular-nums; }
+.sekcija h3 { margin-top: var(--razmak-5); }
+.sekcija h2 + h3, .dvije-kolone h3 { margin-top: 0; }
+.tabela td.prelom { white-space: normal; }
+.sadrzaj-stranice ol { margin: 0; padding-left: var(--razmak-5); display: grid; gap: var(--razmak-1); }
+@media (min-width: 48rem) { .sadrzaj-stranice ol { grid-template-columns: repeat(3, 1fr); } }
+[id] { scroll-margin-top: 5rem; }   /* da sticky zaglavlje ne prekrije naslov sekcije */
+
+/* ===================================================================== 19. DISKRETNE ANIMACIJE */
 .pojava { animation: pojava var(--pojava) both; }
 .pojava:nth-child(2) { animation-delay: 80ms; }
 .pojava:nth-child(3) { animation-delay: 160ms; }

@@ -1,0 +1,143 @@
+{% extends 'osnova.html' %}
+{% block naslov %}O podacima{% endblock %}
+
+{# Ništa nije upisano ručno: vrijednosti su iz config.py, primjeri se računaju u app.py (o_podacima) #}
+
+
+{% block sadrzaj %}
+{% set opisi_parametara = {
+    'shortwave_radiation': ('Zračenje na horizontalnu površinu', 'W/m²'),
+    'global_tilted_irradiance': ('Zračenje na nagnutu površinu panela (zavisi od nagiba i orijentacije)', 'W/m²'),
+    'temperature_2m': ('Temperatura vazduha na 2 m', '°C'),
+    'cloud_cover': ('Oblačnost', '%'),
+    'wind_speed_10m': ('Brzina vjetra na 10 m', 'km/h'),
+} %}
+<header class="zaglavlje-stranice">
+    <div class="nadnaslov">O podacima</div>
+    <h1>Odakle su brojevi i kako ih računamo</h1>
+    <p>
+        SolarCheck ME ne poziva gotov kalkulator. Aplikacija sama preuzima meteorološke podatke,
+        čuva ih u bazi, provjerava ih i računa rezultate formulama ispod.
+    </p>
+</header>
+
+<nav class="kartica sekcija sadrzaj-stranice" aria-label="Sadržaj stranice">
+    <ol>
+        <li><a href="#izvori">Izvori podataka</a></li>
+        <li><a href="#vrste">Tri vrste podataka</a></li>
+        <li><a href="#formule">Formule</a></li>
+        <li><a href="#pretpostavke">Pretpostavke</a></li>
+        <li><a href="#ogranicenja">Ograničenja</a></li>
+        <li><a href="#privatnost">Privatnost</a></li>
+    </ol>
+</nav>
+
+<section class="kartica sekcija" id="izvori" aria-labelledby="naslovIzvori">
+    <h2 id="naslovIzvori">1. Izvori podataka</h2>
+    <div class="dvije-kolone">
+        <div>
+            <h3>Open-Meteo Forecast API</h3>
+            <p class="kartica-opis"><code>{{ url_prognoza }}</code></p>
+            <p>Satna prognoza za narednih 7 dana. Za {{ broj_gradova }} gradova preuzima se svakih
+               {{ interval }} minuta (<code>osvjezavanje.py</code>). Koristi se za praćenje rada i
+               prognozu za 7 dana.</p>
+        </div>
+        <div>
+            <h3>Open-Meteo Historical Weather API (ERA5)</h3>
+            <p class="kartica-opis"><code>{{ url_istorija }}</code>, model <code>{{ model }}</code></p>
+            <p>Satni podaci za cijelu {{ godina }}. godinu (8.760 sati) za godišnju procjenu i poređenje
+               položaja. ERA5 kasni oko 5 dana za stvarnim vremenom. Za položaj panela kojeg nema u bazi
+               podaci se preuzimaju jednom, a sljedeći put čitaju iz baze.</p>
+        </div>
+    </div>
+
+    <h3>Satni parametri koje preuzimamo</h3>
+    <div class="tabela-okvir">
+        <table class="tabela">
+            <thead><tr><th scope="col">Parametar</th><th scope="col">Značenje</th><th scope="col">Jedinica</th></tr></thead>
+            <tbody>
+                {% for p in parametri %}
+                <tr><td><code>{{ p }}</code></td><td class="prelom">{{ opisi_parametara[p][0] }}</td><td>{{ opisi_parametara[p][1] }}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <p class="napomena-mala">
+        Orijentacija u Open-Meteo: azimut 0 = jug, −90 = istok, 90 = zapad. U interfejsu prikazujemo riječi.
+        Ako nagnuto zračenje za neki sat nedostaje, taj sat se računa kao 0 kWh i broji kao upozorenje.
+    </p>
+</section>
+
+<section class="kartica sekcija" id="vrste" aria-labelledby="naslovVrste">
+    <h2 id="naslovVrste">2. Tri vrste podataka</h2>
+    <p>Svaki broj u aplikaciji (u bazi, u API odgovoru i na ekranu) ima jednu od tri oznake:</p>
+    <ul class="legenda">
+        <li><span class="oznaka oznaka-meteo">Meteorološki podatak</span> stvarna vrijednost iz Open-Meteo API-ja, uvijek sa izvorom i vremenom preuzimanja</li>
+        <li><span class="oznaka oznaka-procjena">Procjena</span> naš proračun iz meteoroloških podataka i vaših unosa</li>
+        <li><span class="oznaka oznaka-sim">Simulirano</span> „izmjerena" proizvodnja napravljena za testiranje alarma, nije stvarni senzor</li>
+    </ul>
+    <p class="napomena-mala">Meteorološke vrijednosti se nikad ne izmišljaju. Ako API ne radi, prikazujemo posljednje sačuvane podatke uz upozorenje.</p>
+</section>
+
+<section class="kartica sekcija" id="formule" aria-labelledby="naslovFormule">
+    <h2 id="naslovFormule">3. Formule</h2>
+
+    <h3>Očekivana satna energija</h3>
+    <p class="formula">E = P × (G / 1000) × PR × Δt</p>
+    <p class="kartica-opis">P = snaga sistema (kWp), G = zračenje na panel (W/m²), PR = {{ pr | broj }}, Δt = 1 h.</p>
+    <p class="primjer">Primjer: {{ primjer_e.snaga }} kWp, {{ primjer_e.zracenje }} W/m² → E = {{ primjer_e.kwh | broj }} kWh za taj sat.</p>
+
+    <h3>Odstupanje proizvodnje (dnevno) i alarm</h3>
+    <p class="formula">D = (E<sub>očekivano</sub> − E<sub>izmjereno</sub>) / E<sub>očekivano</sub> × 100</p>
+    <p class="kartica-opis">Alarm ako je D &gt; {{ prag }} % i E<sub>očekivano</sub> &gt; 0.</p>
+    <p class="primjer">Primjer: očekivano {{ primjer_d.ocekivano | broj }} kWh, izmjereno {{ primjer_d.izmjereno | broj }} kWh
+        → D = {{ primjer_d.alarm.D | broj(1) }} % → {{ primjer_d.alarm.status }}.</p>
+
+    <h3>Finansije (godišnje)</h3>
+    <p class="formula">pokrivenost = proizvodnja / potrošnja × 100 %</p>
+    <p class="formula">ušteda = min(proizvodnja × {{ udio | broj }}, potrošnja) × cijena kWh</p>
+    <p class="formula">povrat = cijena sistema / godišnja ušteda</p>
+    <p class="primjer">
+        Provjera iz prezentacije (Podgorica, {{ godina }}, 5 kWp, 30°, jug): proizvodnja {{ primjer.proizvodnja | broj }} kWh,
+        potrošnja {{ primjer.potrosnja | broj(0) }} kWh, {{ primjer.cijena_kwh | broj }} €/kWh, sistem {{ primjer.cijena_sistema | broj(0) }} €
+        → pokrivenost {{ finansije['odnos_proizvodnje_i_potrosnje_%'] | broj }} %, ušteda {{ finansije.godisnja_usteda_eur | broj }} €,
+        povrat {{ finansije.period_povrata_god | broj(1) }} god.
+    </p>
+</section>
+
+<section class="kartica sekcija" id="pretpostavke" aria-labelledby="naslovPretpostavke">
+    <h2 id="naslovPretpostavke">4. Pretpostavke</h2>
+    <ul class="lista-pretpostavki">
+        <li><strong>PR = {{ pr | broj }}</strong> (performance ratio): udio energije koji ostane poslije gubitaka u invertoru, kablovima i zbog temperature. Isti je za svaki sat.</li>
+        <li><strong>Udio direktne potrošnje {{ (udio * 100) | broj(0) }} %</strong>: dio proizvodnje koji domaćinstvo odmah potroši. Višak predat mreži u ovom modelu ne donosi uštedu.</li>
+        <li><strong>{{ napomena_vrijeme }}</strong> Open-Meteo svaki odgovor daje sa jednim pomakom (zimi +1, ljeti +2), pa vremena pri upisu pretvaramo u UTC+1. Tako isti sat uvijek ima istu oznaku, bez preskočenog i dupliranog sata pri prelasku na ljetnje vrijeme.</li>
+        <li><strong>Godišnja procjena koristi {{ godina }}. godinu</strong> (ERA5), ne višegodišnji prosjek.</li>
+        <li><strong>Fiksni položaji panela:</strong> nagib {{ nagibi | join('°, ') }}°; orijentacija {{ orijentacije | join(', ') }}.</li>
+        <li><strong>Koordinate gradova su približne</strong> (centar grada).</li>
+    </ul>
+</section>
+
+<section class="kartica sekcija" id="ogranicenja" aria-labelledby="naslovOgranicenja">
+    <h2 id="naslovOgranicenja">5. Ograničenja</h2>
+    <ul class="lista-pretpostavki">
+        <li><strong>Prognoza i ERA5 nisu senzor na vašem krovu.</strong> To su modeli: ERA5 ima mrežu od oko 20 × 28 km u Crnoj Gori, a prognoza ima grešku. Ne vide lokalnu sjenu, prašinu, snijeg ni kvar.</li>
+        <li><strong>Alarm ne potvrđuje kvar.</strong> Oblačniji dan od prognoze daje isto odstupanje kao kvar.</li>
+        <li><strong>„Izmjerena" proizvodnja se unosi ručno ili simulira.</strong> Aplikacija nije povezana sa invertorom.</li>
+        <li><strong>Finansijski model je pojednostavljen:</strong> nema više/niže tarife, rasta cijene struje, održavanja, zamjene invertora, slabljenja panela kroz godine ni kamate.</li>
+        <li><strong>Mjerenja su zajednička za isti sistem.</strong> Nema naloga: „sistem" je samo lokacija + snaga + nagib + orijentacija, pa dva korisnika sa istim parametrima vide i mijenjaju ista mjerenja. Za studentsku aplikaciju koja radi lokalno to je prihvatljivo.</li>
+        <li><strong>Poređenje položaja prvi put traje duže</strong>, jer se cijela godina preuzima za položaje kojih nema u bazi.</li>
+        <li><strong>Razvojni Flask server</strong> (<code>python app.py</code>) je za lokalni rad, ne za javni internet.</li>
+    </ul>
+</section>
+
+<section class="kartica sekcija" id="privatnost" aria-labelledby="naslovPrivatnost">
+    <h2 id="naslovPrivatnost">6. Privatnost</h2>
+    <ul class="lista-pretpostavki">
+        <li>Nema registracije, kolačića ni praćenja posjeta. Ne tražimo ime, adresu ni e-mail.</li>
+        <li>Potrošnja i cijene iz toka „Planiram ugradnju" se ne čuvaju u bazi, nego samo služe za proračun.</li>
+        <li>Dnevna mjerenja (kWh) iz toka „Već imam panele" čuvaju se u bazi, vezana samo za parametre sistema.</li>
+        <li>Izbor režima i vaš sistem pamte se samo u vašem pregledniku (<code>localStorage</code>). „Zaboravi sistem" briše sistem, a „Promijeni režim" izbor režima.</li>
+        <li>Font Inter se učitava sa našeg servera, ne sa Google-a (<a href="{{ url_for('static', filename='fonts/OFL.txt') }}">licenca SIL OFL 1.1</a>).</li>
+    </ul>
+</section>
+{% endblock %}

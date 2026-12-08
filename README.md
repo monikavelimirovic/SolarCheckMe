@@ -268,6 +268,7 @@ Dva toka za dva tipa korisnika. Izbor režima se pamti u `localStorage` pregledn
 | B1 Moj sistem | `/imam/sistem` | — (sistem se pamti u pregledniku i prenosi u adresi) |
 | B2 Praćenje | `/imam/pracenje?...` | `/api/pracenje` (OK/ALARM, čuvanje mjerenja) |
 | B3 Statistika | `/imam/statistika?...` | `/api/mjerenja` (7/30 dana), `/api/prognoza` (7 dana) |
+| O podacima | `/o-podacima` | — (izvori, formule, pretpostavke, ograničenja, privatnost; vrijednosti iz `config.py`, primjeri izračunati našim funkcijama) |
 
 Stare adrese `/analiza` i `/pracenje` trajno (301) preusmjeravaju na `/planiram/unos` i
 `/imam/pracenje`. Sistem toka B je i u adresi, pa praćenje radi i kad preglednik ne dozvoljava
@@ -280,12 +281,12 @@ Sva vremena su prikazana u zimskom vremenu (UTC+1).
 ```
 python -m pytest
 ```
-139 testova (`tests/`): provjera API odgovora, upis u bazu i preklapanje prognoza, zimsko
+146 testova (`tests/`): provjera API odgovora, upis u bazu i preklapanje prognoza, zimsko
 vrijeme, formule (uključujući 477,31 € iz prezentacije), alarm i granični slučajevi (npr.
 D = 20 %), Flask rute i neispravan unos, tabela `mjerenja` (zamjena unosa za isti dan, `CHECK`
 za vrstu, sistemi se ne miješaju), poređenje položaja, stranice (svako polje ima oznaku, nema
 upisanih brojeva, preusmjerenja starih adresa, zaštita od HTML-a u adresi, font lokalno,
-boje samo u `:root`). Testovi ne koriste internet: baza je privremena, a Open-Meteo je
+boje samo u `:root`, stranica „O podacima“ prati `config.py`). Testovi ne koriste internet: baza je privremena, a Open-Meteo je
 zamijenjen lažnom funkcijom.
 
 ## Nefunkcionalni zahtjevi — kako ih provjeravamo
@@ -294,13 +295,13 @@ Mjereno 04.12.2026. na laptopu (Windows 11, `python app.py`, 10 ponavljanja svak
 
 | Zahtjev | Stanje | Dokaz |
 |---|---|---|
-| **Performanse** (lokalni rezultat do 3 s) | ispunjeno | stranice 0,01–0,02 s; `/api/prognoza` 0,05 s; `/api/procjena` (8.760 sati) 0,29 s; `/api/pracenje` 0,03 s. Najgori slučaj: novi položaj panela, prvo preuzimanje cijele godine ERA5 sa interneta 2,4 s, drugi put iz baze 0,26 s |
+| **Performanse** (lokalni rezultat do 3 s) | ispunjeno | stranice 0,01–0,02 s; `/api/prognoza` 0,05 s; `/api/procjena` (8.760 sati) 0,29 s; `/api/pracenje` 0,03 s. Najgori slučaj: novi položaj panela, prvo preuzimanje cijele godine ERA5 sa interneta 2,4 s, drugi put iz baze 0,26 s. Mjereno 08.12.2026: nove stranice 0,002–0,003 s; `/api/mjerenja` (30 dana) 0,02 s; `/api/poredjenje` (9 položaja iz baze) 0,8 s. **Izuzetak:** prvo poređenje položaja za grad preuzima do 8 godina ERA5 podataka (14 s za Podgoricu); korisnik ga pokreće sam dugmetom, uz poruku da može potrajati do 30 s |
 | **Pouzdanost** (isti ulazi → isti rezultati) | ispunjeno | 10 istih zahtjeva = 10 identičnih odgovora (procjena, praćenje, prognoza); rezultat = prezentacija (6.818,75 kWh, 477,31 €); upsert čuva jedan red po satu |
 | **Otpornost** (nema interneta) | ispunjeno | aplikacija pokrenuta bez pristupa internetu: Početna prikazuje „Posljednje preuzimanje nije uspjelo“ i vrijeme posljednjih ispravnih podataka; Analiza i Praćenje rade iz baze uz upozorenje; novi položaj panela → podaci za 30°/jug uz napomenu; kad podataka nema ni u bazi → jasna poruka, bez izmišljenih brojeva. `osvjezavanje.py` bilježi svaki neuspjeh u bazu, pokuša ponovo nakon 10 s i nastavlja sa sljedećim gradom. Ako veza ne uspije za 5 s, odustaje (ne čeka cijeli timeout) |
 | **Upotrebljivost** | ispunjeno | dva odvojena toka (planiram / imam panele), forma u koracima sa trakom napretka; poruke na našem jeziku sa nazivom polja („Polje „Snaga sistema (kWp)“ mora biti između 0,1 i 100.“); prihvata decimalni zarez; podrazumijevane vrijednosti iz prezentacije; radi i na telefonu (390 px) |
 | **Pristupačnost** | ispunjeno (osnovno) | svako polje ima `<label>` (test); `lang` atribut; „Preskoči na sadržaj“; vidljiv fokus za tastaturu; alarm je tekst, ne samo boja; `role="status"`/`role="alert"` za čitače ekrana; grafikoni imaju tekstualni opis; kontrast teksta ≥ 4,5 : 1 (WCAG AA); poštuje sistemsko „smanji animacije“ |
 | **Privatnost** | ispunjeno | nema registracije, kolačića ni praćenja; font se servira lokalno (nema zahtjeva ka Google-u); potrošnja i cijene se **ne čuvaju** u bazi; dnevna mjerenja (kWh) se čuvaju **bez ličnih podataka**, vezana samo za parametre sistema; izbor režima i sistem su u `localStorage` preglednika („Zaboravi sistem“ ih briše); nema API ključeva; svaki unos se provjerava na serveru (opseg, tip, dozvoljene vrijednosti), SQL upiti su parametrizovani |
-| **Održavanje** | ispunjeno | postavke u `config.py`; kratki moduli sa običnim funkcijama; komentari na našem jeziku; 139 automatskih testova; sirovi JSON omogućava obnovu baze (`uvezi_sirove.py`) |
+| **Održavanje** | ispunjeno | postavke u `config.py`; kratki moduli sa običnim funkcijama; komentari na našem jeziku; 146 automatskih testova; sirovi JSON omogućava obnovu baze (`uvezi_sirove.py`) |
 
 ## Ograničenja
 
@@ -321,6 +322,6 @@ Mjereno 04.12.2026. na laptopu (Windows 11, `python app.py`, 10 ponavljanja svak
 - **Mjerenja su zajednička za isti sistem:** bez naloga, dva korisnika sa istom lokacijom,
   snagom, nagibom i orijentacijom vide i mijenjaju ista mjerenja (vidi „Baza podataka“).
 - **Poređenje položaja prvi put traje duže** (na stvarnim podacima 14 s za Podgoricu), jer
-  preuzima cijelu 2025. za položaje kojih nema u bazi; sljedeći put oko 3 s, iz baze.
+  preuzima cijelu 2025. za položaje kojih nema u bazi; sljedeći put ispod 1 s, iz baze.
 - **Vrijeme je UTC+1 cijele godine**; ljeti je prikazani sat za jedan manji od sata na zidu.
 - **Flask razvojni server** (`python app.py`) je za lokalni rad, nije za javni internet.
