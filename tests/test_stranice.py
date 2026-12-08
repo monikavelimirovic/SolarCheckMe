@@ -15,7 +15,8 @@ def klijent():
 
 @pytest.mark.parametrize("putanja, tekst", [
     ("/", "Planiram ugradnju"),
-    ("/analiza", "Izračunaj procjenu"),
+    ("/planiram/unos", "Izračunaj procjenu"),
+    ("/planiram/rezultati", "Uporedi položaje"),
     ("/pracenje", "Simuliraj gubitak"),
 ])
 def test_stranica_se_ucitava(klijent, putanja, tekst):
@@ -27,7 +28,7 @@ def test_stranica_se_ucitava(klijent, putanja, tekst):
     assert "cdn.tailwindcss.com" not in html  # Tailwind je zamijenjen običnim CSS-om
 
 
-@pytest.mark.parametrize("putanja", ["/analiza", "/pracenje"])
+@pytest.mark.parametrize("putanja", ["/planiram/unos", "/pracenje"])
 def test_svako_polje_ima_labelu(klijent, putanja):
     html = klijent.get(putanja).get_data(as_text=True)
     id_polja = re.findall(r'<(?:input|select)[^>]*\bid="([^"]+)"', html)
@@ -36,7 +37,7 @@ def test_svako_polje_ima_labelu(klijent, putanja):
         assert f'for="{id_}"' in html, f"polje '{id_}' nema labelu"
 
 
-@pytest.mark.parametrize("putanja", ["/", "/analiza", "/pracenje"])
+@pytest.mark.parametrize("putanja", ["/", "/planiram/unos", "/planiram/rezultati", "/pracenje"])
 def test_nema_upisanih_brojeva_iz_prototipa(klijent, putanja):
     html = klijent.get(putanja).get_data(as_text=True)
     for broj in ["6.818,75", "113,65", "477,31", "10,48", "18,69", "17,75", "13,08", "10,9°C", "893,58", "2,65"]:
@@ -78,3 +79,42 @@ def test_css_boje_samo_u_root():
     kraj = css.index("\n}", pocetak)
     van_root = css[:pocetak] + css[kraj:]
     assert not re.search(r"#[0-9A-Fa-f]{3,8}\b|rgba?\(", van_root)
+
+
+# ---------------------------------------------------------------- Tok A: "Planiram ugradnju"
+
+def test_stara_adresa_analiza_preusmjerava(klijent):
+    odgovor = klijent.get("/analiza")
+    assert odgovor.status_code == 301
+    assert odgovor.headers["Location"].endswith("/planiram/unos")
+
+
+def test_unos_ima_tri_koraka_i_salje_na_rezultate(klijent):
+    html = klijent.get("/planiram/unos").get_data(as_text=True)
+    assert html.count('<fieldset class="korak"') == 3
+    assert 'action="/planiram/rezultati" method="get"' in html
+    assert "planiram.js" in html
+
+
+def test_unos_se_popuni_iz_adrese(klijent):
+    # "Izmijeni unos" na rezultatima vraća korisnika na popunjenu formu
+    html = klijent.get("/planiram/unos?lokacija=Bar&snaga_kwp=7,5&tilt=20&orijentacija=istok"
+                       "&godisnja_potrosnja_kwh=4000&cijena_kwh=0,12&cijena_sistema=6000").get_data(as_text=True)
+    assert 'value="7,5"' in html and 'value="4000"' in html and 'value="6000"' in html
+    assert '<option value="Bar" selected' in html
+    assert '<option value="20" selected' in html
+    assert '<option value="istok" selected' in html
+
+
+def test_unos_iz_adrese_je_bezbjedan(klijent):
+    # Tekst iz adrese se ne smije izvršiti kao HTML (Jinja ga escape-uje)
+    html = klijent.get('/planiram/unos?snaga_kwp="><script>alert(1)</script>').get_data(as_text=True)
+    assert "<script>alert(1)</script>" not in html
+    assert "&lt;script&gt;" in html
+
+
+def test_rezultati_nemaju_upisanih_rezultata(klijent):
+    # Kartice čekaju podatke sa API-ja (skeleton), a poređenje se pokreće tek na klik
+    html = klijent.get("/planiram/rezultati").get_data(as_text=True)
+    assert html.count('class="skeleton skeleton-srednje"') == 4
+    assert 'id="dugmePoredjenje"' in html and "do 30 sekundi" in html

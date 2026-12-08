@@ -1,0 +1,104 @@
+{% extends 'osnova.html' %}
+{% block naslov %}Planiram ugradnju — unos{% endblock %}
+
+{# unos = parametri iz adrese (povratak sa rezultata); inače podrazumijevani testni sistem iz prezentacije #}
+
+{% block sadrzaj %}
+<header class="zaglavlje-stranice">
+    <div class="nadnaslov">Planiram ugradnju panela</div>
+    <h1>Unesite podatke o budućem sistemu</h1>
+    <p>Tri kratka koraka. Procjenu računamo iz stvarnih satnih meteoroloških podataka za vaš grad.</p>
+</header>
+
+{# Traka napretka: JS označava trenutni korak (aria-current="step") #}
+<ol class="koraci" id="koraci" aria-label="Koraci unosa">
+    <li data-korak="1"><span class="korak-broj">1</span><span class="korak-naziv">Lokacija</span></li>
+    <li data-korak="2"><span class="korak-broj">2</span><span class="korak-naziv">Paneli</span></li>
+    <li data-korak="3"><span class="korak-broj">3</span><span class="korak-naziv">Potrošnja i troškovi</span></li>
+</ol>
+
+<form id="formaUnos" class="kartica forma-koraci" action="{{ url_for('planiram_rezultati') }}" method="get" novalidate>
+    <fieldset class="korak" data-korak="1">
+        <legend>1. Lokacija</legend>
+        <div class="polje">
+            <label for="lokacija">Grad</label>
+            <select id="lokacija" name="lokacija" aria-describedby="lokacijaPomoc">
+                {% for naziv in lokacije %}
+                <option value="{{ naziv }}" {{ 'selected' if naziv == unos.get('lokacija', 'Podgorica') }}>{{ naziv }}</option>
+                {% endfor %}
+            </select>
+            <small id="lokacijaPomoc">Koordinate gradova su približne (centar grada).</small>
+        </div>
+    </fieldset>
+
+    <fieldset class="korak" data-korak="2">
+        <legend>2. Paneli</legend>
+        <div class="polje">
+            <label for="snaga">Snaga sistema (kWp)</label>
+            <input id="snaga" name="snaga_kwp" type="text" inputmode="decimal" autocomplete="off"
+                   value="{{ unos.get('snaga_kwp', '5') }}" required
+                   data-min="0.1" data-max="100" aria-describedby="snagaPomoc snagaGreska">
+            <small id="snagaPomoc">Npr. 10 panela × 500 W = 5 kWp. Dozvoljeno od 0,1 do 100.</small>
+            <p class="polje-greska" id="snagaGreska" hidden></p>
+        </div>
+        <div class="polje">
+            <label for="tilt">Nagib panela</label>
+            <select id="tilt" name="tilt">
+                {% for n in nagibi %}
+                <option value="{{ n }}" {{ 'selected' if n|string == unos.get('tilt', '30') }}>{{ n }}°{{ ' (ravno)' if n == 0 }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="polje">
+            <label for="orijentacija">Orijentacija panela</label>
+            <select id="orijentacija" name="orijentacija">
+                {% for o in orijentacije %}
+                <option value="{{ o }}" {{ 'selected' if o == unos.get('orijentacija', 'jug') }}>{{ o }}</option>
+                {% endfor %}
+            </select>
+        </div>
+    </fieldset>
+
+    <fieldset class="korak" data-korak="3">
+        <legend>3. Potrošnja i troškovi</legend>
+        <div class="polje">
+            <label for="potrosnja">Godišnja potrošnja struje (kWh)</label>
+            <input id="potrosnja" name="godisnja_potrosnja_kwh" type="text" inputmode="decimal" autocomplete="off"
+                   value="{{ unos.get('godisnja_potrosnja_kwh', '6000') }}" required
+                   data-min="1" data-max="100000" aria-describedby="potrosnjaPomoc potrosnjaGreska">
+            <small id="potrosnjaPomoc">Zbir sa računa za struju za 12 mjeseci.</small>
+            <p class="polje-greska" id="potrosnjaGreska" hidden></p>
+        </div>
+        <div class="polje">
+            <label for="cijenaKwh">Cijena struje (€/kWh)</label>
+            <input id="cijenaKwh" name="cijena_kwh" type="text" inputmode="decimal" autocomplete="off"
+                   value="{{ unos.get('cijena_kwh', '0,10') }}" required
+                   data-min="0.01" data-max="2" aria-describedby="cijenaKwhPomoc cijenaKwhGreska">
+            <small id="cijenaKwhPomoc">Prosječna cijena jednog kWh sa računa.</small>
+            <p class="polje-greska" id="cijenaKwhGreska" hidden></p>
+        </div>
+        <div class="polje">
+            <label for="cijenaSistema">Cijena sistema sa ugradnjom (€)</label>
+            <input id="cijenaSistema" name="cijena_sistema" type="text" inputmode="decimal" autocomplete="off"
+                   value="{{ unos.get('cijena_sistema', '5000') }}" required
+                   data-min="100" data-max="1000000" aria-describedby="cijenaSistemaPomoc cijenaSistemaGreska">
+            <small id="cijenaSistemaPomoc">Ponuda instalatera ili okvirna cijena.</small>
+            <p class="polje-greska" id="cijenaSistemaGreska" hidden></p>
+        </div>
+    </fieldset>
+
+    <div class="forma-dugmad">
+        <button type="button" class="dugme dugme-sporedno" id="dugmeNazad" hidden>
+            <span aria-hidden="true">←</span> Nazad
+        </button>
+        <button type="button" class="dugme" id="dugmeDalje" hidden>
+            Dalje <span aria-hidden="true">→</span>
+        </button>
+        <button type="submit" class="dugme" id="dugmeIzracunaj">
+            Izračunaj procjenu <span aria-hidden="true">→</span>
+        </button>
+    </div>
+</form>
+{% endblock %}
+
+{% block skripte %}<script src="{{ url_for('static', filename='js/planiram.js') }}"></script>{% endblock %}

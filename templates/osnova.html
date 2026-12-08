@@ -28,13 +28,13 @@
                 {# Linkovi toka "Planiram ugradnju" #}
                 <div class="nav-grupa" data-tok="planiram" {{ 'hidden' if tok != 'planiram' }}>
                     {% for ruta, tekst in [('planiram_unos', 'Unos podataka'), ('planiram_rezultati', 'Rezultati')] %}
-                    <a href="{{ url_for(ruta) }}" {{ 'aria-current=page' if stranica == ruta }}>{{ tekst }}</a>
+                    <a href="{{ url_for(ruta) }}" data-ruta="{{ ruta }}" {{ 'aria-current=page' if stranica == ruta }}>{{ tekst }}</a>
                     {% endfor %}
                 </div>
                 {# Linkovi toka "Već imam panele" #}
                 <div class="nav-grupa" data-tok="imam" {{ 'hidden' if tok != 'imam' }}>
                     {% for ruta, tekst in [('imam_sistem', 'Moj sistem'), ('imam_pracenje', 'Praćenje'), ('imam_statistika', 'Statistika')] %}
-                    <a href="{{ url_for(ruta) }}" {{ 'aria-current=page' if stranica == ruta }}>{{ tekst }}</a>
+                    <a href="{{ url_for(ruta) }}" data-ruta="{{ ruta }}" {{ 'aria-current=page' if stranica == ruta }}>{{ tekst }}</a>
                     {% endfor %}
                 </div>
                 <button type="button" id="promijeniRezim" class="dugme-rezim">Promijeni režim</button>

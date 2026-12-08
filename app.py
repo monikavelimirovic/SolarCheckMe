@@ -130,17 +130,30 @@ def pocetna():
     return prikazi_stranicu("pocetna.html", "pocetna")
 
 
-# PRIVREMENO (dok se ne naprave stranice tokova A i B): nove adrese vode na stare stranice.
+# ---------------------------------------------------------------- TOK A: "Planiram ugradnju"
+
 @app.get("/planiram/unos")
 def planiram_unos():
-    return redirect(url_for("analiza"))
+    # Ako se korisnik vraća sa rezultata ("Izmijeni unos"), forma se popuni iz adrese.
+    # Vrijednosti se ovdje NE provjeravaju: provjerava ih /api/procjena pri računanju.
+    return render_template("planiram_unos.html", stranica="planiram_unos", tok="planiram",
+                           lokacije=list(LOKACIJE), nagibi=NAGIBI,
+                           orijentacije=list(ORIJENTACIJE), unos=request.args)
 
 
 @app.get("/planiram/rezultati")
 def planiram_rezultati():
-    return redirect(url_for("analiza"))
+    # Ulazi su u adresi (?lokacija=...); rezultate računa /api/procjena (app.js ih traži)
+    return prikazi_stranicu("planiram_rezultati.html", "planiram_rezultati", tok="planiram")
 
 
+@app.get("/analiza")
+def analiza():
+    # Stara adresa (prije podjele na tokove) — trajno preusmjerenje
+    return redirect(url_for("planiram_unos"), code=301)
+
+
+# PRIVREMENO (dok se ne naprave stranice toka B): nove adrese vode na staru stranicu.
 @app.get("/imam/sistem")
 def imam_sistem():
     return redirect(url_for("pracenje"))
@@ -155,10 +168,6 @@ def imam_pracenje():
 def imam_statistika():
     return redirect(url_for("pracenje"))
 
-
-@app.get("/analiza")
-def analiza():
-    return prikazi_stranicu("analiza.html", "analiza")
 
 
 @app.get("/pracenje")
@@ -311,6 +320,75 @@ def api_procjena():
             "preporuka": preporuka(finansije["odnos_proizvodnje_i_potrosnje_%"]),
             "pretpostavke": {"pr": PR, "udio_direktne_potrosnje": UDIO_DIREKTNE_POTROSNJE,
                              "godina_podataka": GODINA_PROCJENE},
+        },
+    })
+
+
+@app.get("/api/poredjenje")
+def api_poredjenje():
+    """Poređenje položaja panela: godišnja proizvodnja za GODINA_PROCJENE.
+
+    9 kombinacija: svih 5 nagiba za izabranu orijentaciju + svih 5 orijentacija za izabrani
+    nagib (izabrani položaj je u obje grupe, pa se računa jednom). Položaji kojih nema u bazi
+    preuzimaju se JEDNOM (prvi put može potrajati); sljedeći put se čitaju iz baze.
+    Formula je ista kao u /api/procjena.
+    """
+    lokacija = provjeri_lokaciju(request.args.get("lokacija"))
+    snaga = procitaj_broj(request.args.get("snaga"), "Snaga sistema (kWp)", 0.1, 100)
+    tilt = provjeri_nagib(request.args.get("tilt", 30))
+    azimuth = provjeri_orijentaciju(request.args.get("orijentacija", "jug"))
+    pocetak, kraj = f"{GODINA_PROCJENE}-01-01", f"{GODINA_PROCJENE}-12-31"
+
+    kombinacije = [(n, azimuth) for n in NAGIBI]
+    kombinacije += [(tilt, a) for a in ORIJENTACIJE.values() if (tilt, a) not in kombinacije]
+
+    api_radi = True
+    polozaji, izvor = [], None
+    for t, a in kombinacije:
+        if api_radi:
+            rezultat = obezbijedi_istoriju(lokacija, pocetak, kraj, t, a, putanja_baze=baza())
+            # Poslije mrežne greške ne pokušavamo dalje: svaki pokušaj bi čekao isti timeout.
+            # Ostali položaji se čitaju samo iz baze.
+            if rezultat.get("mrezna_greska"):
+                api_radi = False
+        satni = procitaj_satne_podatke(lokacija, pocetak, kraj, "istorijski", t, a, putanja=baza())
+        godisnje = None
+        if satni:
+            godisnje = round(sum(sat["kwh"] for sat in proizvodnja_po_satima(satni, snaga, PR)), 2)
+            if izvor is None or (t, a) == (tilt, azimuth):
+                izvor = opis_izvora(satni)
+        polozaji.append({"tilt": t, "azimuth": a, "orijentacija": naziv_orijentacije(a),
+                         "izabrano": (t, a) == (tilt, azimuth), "broj_sati": len(satni),
+                         "godisnja_proizvodnja_kwh": godisnje})
+
+    dostupni = [p for p in polozaji if p["godisnja_proizvodnja_kwh"] is not None]
+    if not dostupni:
+        return greska("Istorijski meteorološki podaci trenutno nisu dostupni. "
+                      "Pokušajte ponovo za nekoliko minuta.", 503)
+
+    najbolji = max(dostupni, key=lambda p: p["godisnja_proizvodnja_kwh"])
+    izabrani = next((p for p in dostupni if p["izabrano"]), None)
+    for p in polozaji:
+        p["najbolje"] = p is najbolji
+        # Koliko % više/manje od izabranog položaja (procjena)
+        p["u_odnosu_na_izabrano_posto"] = (
+            round((p["godisnja_proizvodnja_kwh"] - izabrani["godisnja_proizvodnja_kwh"])
+                  / izabrani["godisnja_proizvodnja_kwh"] * 100, 1)
+            if izabrani and izabrani["godisnja_proizvodnja_kwh"] and p["godisnja_proizvodnja_kwh"] is not None
+            else None)
+
+    nedostaje = len(polozaji) - len(dostupni)
+    return jsonify({
+        "lokacija": lokacija, "snaga_kwp": snaga, "tilt": tilt,
+        "orijentacija": naziv_orijentacije(azimuth), "godina_podataka": GODINA_PROCJENE,
+        "meteoroloski": izvor,
+        "napomena": (f"Za {nedostaje} od {len(polozaji)} položaja podaci trenutno nisu dostupni."
+                     if nedostaje else None),
+        "procjena": {
+            "oznaka": "procjena",
+            "nagibi": [p for p in polozaji if p["azimuth"] == azimuth],
+            "orijentacije": [p for p in polozaji if p["tilt"] == tilt],
+            "najbolje": najbolji,
         },
     })
 

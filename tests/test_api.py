@@ -178,6 +178,70 @@ def test_procjena_nije_json(klijent):
     assert klijent.post("/api/procjena", data="nije json").status_code == 400
 
 
+# ---------- /api/poredjenje
+
+POREDJENJE = "/api/poredjenje?lokacija=Podgorica&snaga=5&tilt=30&orijentacija=jug"
+
+
+def test_poredjenje_devet_polozaja(klijent):
+    podaci = klijent.get(POREDJENJE).get_json()
+    p = podaci["procjena"]
+    assert p["oznaka"] == "procjena"
+    # 5 nagiba za jug + 5 orijentacija za 30° (30°/jug je u obje grupe)
+    assert [x["tilt"] for x in p["nagibi"]] == [0, 10, 20, 30, 40]
+    assert [x["orijentacija"] for x in p["orijentacije"]] == ["jug", "jugoistok", "jugozapad", "istok", "zapad"]
+    polozaji = {(x["tilt"], x["azimuth"]) for x in p["nagibi"] + p["orijentacije"]}
+    assert len(polozaji) == 9
+    # U testnoj bazi postoji samo 30°/jug (36 kWh, kao u test_procjena_ok)
+    assert p["najbolje"]["tilt"] == 30 and p["najbolje"]["izabrano"]
+    assert p["najbolje"]["godisnja_proizvodnja_kwh"] == 36.0
+    assert "8 od 9" in podaci["napomena"]
+    assert podaci["meteoroloski"]["oznaka"] == "meteoroloski"
+
+
+def test_poredjenje_najbolji_i_razlika(klijent):
+    # Dodamo "istorijske" testne podatke za 20°/jug sa jačim zračenjem -> 20° je najbolji
+    putanja = aplikacija.app.config["PUTANJA_BAZE"]
+    pid = sacuvaj_preuzimanje("Open-Meteo Historical Weather API (ERA5)", "Podgorica", 42.44, 19.26,
+                              20, 0, "2026-12-04T10:00:00+00:00", True, broj_zapisa=48, putanja=putanja)
+    sacuvaj_satne_podatke(pid, "Podgorica", 20, 0, dan_podataka("2025-06-01", 1000.0), "istorijski", 3600, putanja=putanja)
+    sacuvaj_satne_podatke(pid, "Podgorica", 20, 0, dan_podataka("2025-12-01", 250.0), "istorijski", 3600, putanja=putanja)
+
+    p = klijent.get(POREDJENJE).get_json()["procjena"]
+    assert p["najbolje"]["tilt"] == 20 and not p["najbolje"]["izabrano"]
+    assert p["najbolje"]["godisnja_proizvodnja_kwh"] == 45.0       # 36 × 1,25
+    assert p["najbolje"]["u_odnosu_na_izabrano_posto"] == 25.0
+    bez_podataka = [x for x in p["nagibi"] if x["tilt"] in (0, 10, 40)]
+    assert all(x["godisnja_proizvodnja_kwh"] is None for x in bez_podataka)
+
+
+def test_poredjenje_poslije_mrezne_greske_ne_preuzima_dalje(klijent, monkeypatch):
+    pozivi = []
+
+    def istorija(lokacija, pocetak, kraj, tilt, azimuth, putanja_baze):
+        pozivi.append((tilt, azimuth))
+        return {"uspjesno": False, "mrezna_greska": True}
+    monkeypatch.setattr(aplikacija, "obezbijedi_istoriju", istorija)
+
+    odgovor = klijent.get(POREDJENJE)
+    assert len(pozivi) == 1             # ne čekamo timeout 9 puta
+    assert odgovor.status_code == 200   # 30°/jug je već u bazi i prikazuje se
+    assert odgovor.get_json()["procjena"]["najbolje"]["tilt"] == 30
+
+
+def test_poredjenje_bez_ikakvih_podataka(klijent):
+    odgovor = klijent.get("/api/poredjenje?lokacija=Bar&snaga=5&tilt=30&orijentacija=jug")
+    assert odgovor.status_code == 503
+    assert "nisu dostupni" in odgovor.get_json()["greska"]
+
+
+@pytest.mark.parametrize("upit", ["lokacija=Beograd&snaga=5", "lokacija=Podgorica&snaga=0",
+                                  "lokacija=Podgorica&snaga=5&tilt=33",
+                                  "lokacija=Podgorica&snaga=5&orijentacija=sjever"])
+def test_poredjenje_neispravan_unos(klijent, upit):
+    assert klijent.get(f"/api/poredjenje?{upit}").status_code == 400
+
+
 # ---------- /api/pracenje
 
 def test_pracenje_simulirani_gubitak_alarm(klijent):

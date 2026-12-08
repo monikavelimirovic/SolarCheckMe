@@ -71,12 +71,79 @@ function poruka(vrsta, tekst) {
     return element('p', 'poruka poruka-' + vrsta, tekst);
 }
 
+// Više poruka u kontejner; prazne (null) se preskaču. poruke: [[vrsta, tekst], ...]
+function prikaziPoruke(kontejner, poruke) {
+    kontejner.replaceChildren(...poruke.filter(([, tekst]) => tekst).map(([vrsta, tekst]) => poruka(vrsta, tekst)));
+}
+
+// Spinner sa tekstom (za čekanje duže od par sekundi)
+function ucitavanje(tekst) {
+    const kutija = element('div', 'ucitavanje');
+    kutija.setAttribute('role', 'status');
+    kutija.append(element('span', 'spinner'), element('span', '', tekst));
+    return kutija;
+}
+
+// Oznaka meteorološkog podatka: izvor + vrijeme preuzimanja (iz odgovora API-ja)
+function oznakaMeteo(meteo) {
+    return element('span', 'oznaka oznaka-meteo',
+        `Meteorološki podatak · ${meteo.izvor}, preuzeto ${formatirajPreuzeto(meteo.preuzeto_utc)}`);
+}
+
+const MJESECI_KRATKO = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'avg', 'sep', 'okt', 'nov', 'dec'];
+const DANI_KRATKO = ['ned', 'pon', 'uto', 'sri', 'čet', 'pet', 'sub'];
+
+// "2026-12-04" -> "pet 04.12."
+function formatirajDan(datum) {
+    const [g, m, d] = datum.split('-').map(Number);
+    return `${DANI_KRATKO[new Date(g, m - 1, d).getDay()]} ${datum.slice(8, 10)}.${datum.slice(5, 7)}.`;
+}
+
+// ===================================================================== GRAFIKONI (zajednički)
+
+// "Lijepa" gornja granica ose: 893 -> 1000, 17,4 -> 20
+function lijepiMaksimum(maks) {
+    if (maks <= 0) return 1;
+    const korak = maks / 5;
+    const red = Math.pow(10, Math.floor(Math.log10(korak)));
+    return [1, 2, 2.5, 5, 10].find(k => k * red >= korak) * red * 5;
+}
+
+// Stubičasti grafikon od običnih HTML elemenata. stavke: [{oznaka, vrijednost}]
+// Najveći stubić je istaknut. Za čitače ekrana ispod je lista sa svim vrijednostima.
+function crtajStubice(kontejner, stavke, jedinica, decimale = 0) {
+    const najveca = Math.max(0, ...stavke.map(s => s.vrijednost));
+    const stubici = element('div', 'stubici');
+    const oznake = element('div', 'x-oznake');
+    const zaCitac = element('ul', 'samo-citac');
+    stubici.setAttribute('aria-hidden', 'true');
+    oznake.setAttribute('aria-hidden', 'true');
+
+    stavke.forEach(s => {
+        const jeVrh = najveca > 0 && s.vrijednost === najveca;
+        const tekst = `${broj(s.vrijednost, decimale)} ${jedinica}`;
+        const kolona = element('div', 'stub-kolona');
+        kolona.title = `${s.oznaka}: ${tekst}`;
+        // Na telefonu se vidi samo vrijednost najvećeg stubića (ostale na dodir/prelaz mišem)
+        kolona.appendChild(element('span', 'stub-vrijednost' + (jeVrh ? '' : ' skrivena'), broj(s.vrijednost, decimale)));
+        const stub = element('div', 'stub' + (jeVrh ? ' stub-vrh' : ''));
+        const udio = najveca > 0 ? s.vrijednost / najveca : 0;
+        stub.style.height = `calc((100% - 1.5rem) * ${udio})`;  // 1.5rem ostaje za broj iznad
+        kolona.appendChild(stub);
+        stubici.appendChild(kolona);
+        oznake.appendChild(element('span', '', s.oznaka));
+        zaCitac.appendChild(element('li', '', `${s.oznaka}: ${tekst}`));
+    });
+    kontejner.replaceChildren(element('p', 'napomena-mala', `Jedinica: ${jedinica}`), stubici, oznake, zaCitac);
+}
+
 // ===================================================================== PAMĆENJE U PREGLEDNIKU (localStorage)
 // U privatnom režimu ili kad je isključen, localStorage baca grešku -> zato uvijek try/catch.
 // Čuvamo samo izbor režima i parametre sistema; nikakve lične podatke.
 
 const KLJUC_REZIM = 'solarcheck.rezim';    // 'planiram' ili 'imam'
 const KLJUC_SISTEM = 'solarcheck.sistem';  // {lokacija, snaga_kwp, tilt, orijentacija} (tok B)
+const KLJUC_PROCJENA = 'solarcheck.procjena';  // upit posljednje procjene, npr. "lokacija=Bar&snaga_kwp=5..." (tok A)
 const REZIMI = ['planiram', 'imam'];
 
 // Vraća true ako je sačuvano, false ako pamćenje nije dostupno
@@ -132,6 +199,13 @@ function postaviNavigaciju() {
     } else {
         const rezim = sacuvaniRezim();
         if (rezim) nav.querySelector(`.nav-grupa[data-tok="${rezim}"]`).hidden = false;
+    }
+
+    // Link "Rezultati" vodi na posljednju procjenu (ako je ima), da se ne izgube ulazi
+    const posljednja = procitajZapamceno(KLJUC_PROCJENA);
+    const linkRezultati = nav.querySelector('a[data-ruta="planiram_rezultati"]');
+    if (typeof posljednja === 'string' && linkRezultati && !linkRezultati.search) {
+        linkRezultati.search = posljednja;
     }
 
     // "Promijeni režim": zaboravi izbor i vrati na Početnu (sačuvani sistem ostaje)
