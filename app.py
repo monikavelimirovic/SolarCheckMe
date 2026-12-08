@@ -11,7 +11,7 @@
 
 from datetime import datetime, timedelta, timezone
 
-from flask import Flask, jsonify, request, render_template
+from flask import Flask, jsonify, redirect, request, render_template, url_for
 
 from config import (LOKACIJE, NAGIBI, ORIJENTACIJE, PR, UDIO_DIREKTNE_POTROSNJE,
                     GODINA_PROCJENE, PROGNOZA_STARA_NAKON_H, PRAG_ALARMA, ZIMSKI_POMAK_S)
@@ -118,8 +118,9 @@ def upozorenje_o_starosti(lokacija, preuzeto_utc):
 # ---------------------------------------------------------------- STRANICE (HTML)
 # Stranice su samo "okvir": brojeve JavaScript (static/js/app.js) preuzima sa /api ruta.
 
-def prikazi_stranicu(sablon, stranica):
-    return render_template(sablon, stranica=stranica, lokacije=list(LOKACIJE),
+def prikazi_stranicu(sablon, stranica, tok=None):
+    # tok: 'planiram', 'imam' ili None — osnova.html po njemu bira linkove u navigaciji
+    return render_template(sablon, stranica=stranica, tok=tok, lokacije=list(LOKACIJE),
                            nagibi=NAGIBI, orijentacije=list(ORIJENTACIJE),
                            godina=GODINA_PROCJENE, prag=PRAG_ALARMA)
 
@@ -127,6 +128,32 @@ def prikazi_stranicu(sablon, stranica):
 @app.get("/")
 def pocetna():
     return prikazi_stranicu("pocetna.html", "pocetna")
+
+
+# PRIVREMENO (dok se ne naprave stranice tokova A i B): nove adrese vode na stare stranice.
+@app.get("/planiram/unos")
+def planiram_unos():
+    return redirect(url_for("analiza"))
+
+
+@app.get("/planiram/rezultati")
+def planiram_rezultati():
+    return redirect(url_for("analiza"))
+
+
+@app.get("/imam/sistem")
+def imam_sistem():
+    return redirect(url_for("pracenje"))
+
+
+@app.get("/imam/pracenje")
+def imam_pracenje():
+    return redirect(url_for("pracenje"))
+
+
+@app.get("/imam/statistika")
+def imam_statistika():
+    return redirect(url_for("pracenje"))
 
 
 @app.get("/analiza")

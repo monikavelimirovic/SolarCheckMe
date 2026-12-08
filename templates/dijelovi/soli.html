@@ -1,0 +1,31 @@
+{# Soli — maskota SolarCheck ME: originalni, jednostavan crtež sunca.
+   Boje dolaze iz CSS-a (.soli-zraci, .soli-lice...), ne iz ovog fajla.
+   Prije include-a se može postaviti:  {% set soli_klasa = 'soli-animirano' %}
+   Ukrasna je (aria-hidden): tekst pored nje uvijek kaže ono što je važno. #}
+<svg class="soli {{ soli_klasa | default('') }}" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+    <!-- 12 zraka oko lica, na svakih 30° -->
+    <g class="soli-zraci" stroke-width="6" stroke-linecap="round">
+        <line x1="86.0" y1="50.0" x2="95.0" y2="50.0"/>
+        <line x1="81.2" y1="68.0" x2="89.0" y2="72.5"/>
+        <line x1="68.0" y1="81.2" x2="72.5" y2="89.0"/>
+        <line x1="50.0" y1="86.0" x2="50.0" y2="95.0"/>
+        <line x1="32.0" y1="81.2" x2="27.5" y2="89.0"/>
+        <line x1="18.8" y1="68.0" x2="11.0" y2="72.5"/>
+        <line x1="14.0" y1="50.0" x2="5.0" y2="50.0"/>
+        <line x1="18.8" y1="32.0" x2="11.0" y2="27.5"/>
+        <line x1="32.0" y1="18.8" x2="27.5" y2="11.0"/>
+        <line x1="50.0" y1="14.0" x2="50.0" y2="5.0"/>
+        <line x1="68.0" y1="18.8" x2="72.5" y2="11.0"/>
+        <line x1="81.2" y1="32.0" x2="89.0" y2="27.5"/>
+    </g>
+    <!-- Lice -->
+    <circle class="soli-lice" cx="50" cy="50" r="30"/>
+    <!-- Oči -->
+    <ellipse class="soli-oci" cx="40" cy="45" rx="3.6" ry="4.6"/>
+    <ellipse class="soli-oci" cx="60" cy="45" rx="3.6" ry="4.6"/>
+    <!-- Obrazi -->
+    <circle class="soli-obrazi" cx="33" cy="56" r="4.5"/>
+    <circle class="soli-obrazi" cx="67" cy="56" r="4.5"/>
+    <!-- Osmijeh -->
+    <path class="soli-osmijeh" d="M40 58 Q50 67 60 58" stroke-width="3.5" stroke-linecap="round"/>
+</svg>
