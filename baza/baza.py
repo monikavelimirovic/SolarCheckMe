@@ -122,17 +122,21 @@ def sacuvaj_satne_podatke(preuzimanje_id, lokacija, tilt, azimuth, satni, vrsta_
 
 
 def procitaj_posljednje_preuzimanje(lokacija, izvor=None, samo_uspjesna=False,
-                                    putanja=PUTANJA_BAZE):
+                                    putanja=PUTANJA_BAZE, tilt=None, azimuth=None):
     """Vraća posljednje preuzimanje za lokaciju (kao dict) ili None.
 
     izvor: npr. 'Open-Meteo Forecast API' (None = bilo koji izvor)
     samo_uspjesna: True = preskoči neuspjela preuzimanja
+    tilt, azimuth: samo preuzimanja za taj položaj panela (None = bilo koji položaj)
     """
     upit = "SELECT * FROM preuzimanja WHERE lokacija = ?"
     parametri = [lokacija]
     if izvor is not None:
         upit += " AND izvor = ?"
         parametri.append(izvor)
+    if tilt is not None and azimuth is not None:
+        upit += " AND tilt = ? AND azimuth = ?"
+        parametri += [tilt, azimuth]
     if samo_uspjesna:
         upit += " AND uspjesno = 1"
     upit += " ORDER BY id DESC LIMIT 1"

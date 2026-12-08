@@ -194,6 +194,13 @@ i na kraju provjerava da svaki sat postoji tačno jednom.
 
 ## Automatsko osvježavanje prognoze
 
+**Pri otvaranju stranice:** Flask sam osvježi prognozu za izabrani grad i položaj panela ako je
+posljednji pokušaj preuzimanja stariji od 60 minuta (`INTERVAL_OSVJEZAVANJA_MIN`). Unutar tih
+60 minuta svako osvježavanje stranice čita podatke iz baze, pa Open-Meteo ne dobija zahtjev pri
+svakom kliku. Ako preuzimanje ne uspije, prikazuju se posljednji sačuvani podaci uz upozorenje.
+
+**U pozadini, za sve gradove** (i kad niko ne otvara stranicu):
+
 ```
 python osvjezavanje.py            # radi stalno: svakih 60 min preuzme prognozu za svih 10 gradova
 python osvjezavanje.py --jednom   # jedan krug pa kraj (za testiranje)
@@ -281,7 +288,7 @@ Sva vremena su prikazana u zimskom vremenu (UTC+1).
 ```
 python -m pytest
 ```
-146 testova (`tests/`): provjera API odgovora, upis u bazu i preklapanje prognoza, zimsko
+149 testova (`tests/`): provjera API odgovora, upis u bazu i preklapanje prognoza, zimsko
 vrijeme, formule (uključujući 477,31 € iz prezentacije), alarm i granični slučajevi (npr.
 D = 20 %), Flask rute i neispravan unos, tabela `mjerenja` (zamjena unosa za isti dan, `CHECK`
 za vrstu, sistemi se ne miješaju), poređenje položaja, stranice (svako polje ima oznaku, nema
@@ -301,7 +308,7 @@ Mjereno 04.12.2026. na laptopu (Windows 11, `python app.py`, 10 ponavljanja svak
 | **Upotrebljivost** | ispunjeno | dva odvojena toka (planiram / imam panele), forma u koracima sa trakom napretka; poruke na našem jeziku sa nazivom polja („Polje „Snaga sistema (kWp)“ mora biti između 0,1 i 100.“); prihvata decimalni zarez; podrazumijevane vrijednosti iz prezentacije; radi i na telefonu (390 px) |
 | **Pristupačnost** | ispunjeno (osnovno) | svako polje ima `<label>` (test); `lang` atribut; „Preskoči na sadržaj“; vidljiv fokus za tastaturu; alarm je tekst, ne samo boja; `role="status"`/`role="alert"` za čitače ekrana; grafikoni imaju tekstualni opis; kontrast teksta ≥ 4,5 : 1 (WCAG AA); poštuje sistemsko „smanji animacije“ |
 | **Privatnost** | ispunjeno | nema registracije, kolačića ni praćenja; font se servira lokalno (nema zahtjeva ka Google-u); potrošnja i cijene se **ne čuvaju** u bazi; dnevna mjerenja (kWh) se čuvaju **bez ličnih podataka**, vezana samo za parametre sistema; izbor režima i sistem su u `localStorage` preglednika („Zaboravi sistem“ ih briše); nema API ključeva; svaki unos se provjerava na serveru (opseg, tip, dozvoljene vrijednosti), SQL upiti su parametrizovani |
-| **Održavanje** | ispunjeno | postavke u `config.py`; kratki moduli sa običnim funkcijama; komentari na našem jeziku; 146 automatskih testova; sirovi JSON omogućava obnovu baze (`uvezi_sirove.py`) |
+| **Održavanje** | ispunjeno | postavke u `config.py`; kratki moduli sa običnim funkcijama; komentari na našem jeziku; 149 automatskih testova; sirovi JSON omogućava obnovu baze (`uvezi_sirove.py`) |
 
 ## Ograničenja
 

@@ -360,3 +360,35 @@ def test_ne_cuva_simulaciju_za_buduci_dan(klijent):
                                     MJERENJA.replace("snaga=5", "snaga=0")])
 def test_mjerenja_neispravan_unos(klijent, adresa):
     assert klijent.get(adresa).status_code == 400
+
+
+# ---------- automatsko osvježavanje prognoze pri otvaranju stranice
+
+def brojac_preuzimanja(monkeypatch):
+    """Zamijeni prikupi() funkcijom koja samo broji pozive (bez interneta)."""
+    pozivi = []
+    monkeypatch.setattr(aplikacija, "prikupi", lambda *a, **k: pozivi.append(k) or {"uspjesno": False})
+    return pozivi
+
+
+def test_stara_prognoza_se_osvjezava(klijent, monkeypatch):
+    preuzimanje_prije(5)   # starije od intervala (60 min)
+    pozivi = brojac_preuzimanja(monkeypatch)
+    klijent.get("/api/status?lokacija=Podgorica")
+    assert len(pozivi) == 1 and (pozivi[0]["tilt"], pozivi[0]["azimuth"]) == (30, 0)
+
+
+def test_svjeza_prognoza_se_ne_preuzima_ponovo(klijent, monkeypatch):
+    preuzimanje_prije(0.2)   # prije 12 minuta
+    pozivi = brojac_preuzimanja(monkeypatch)
+    klijent.get("/api/status?lokacija=Podgorica")
+    klijent.get("/api/prognoza?lokacija=Podgorica&snaga=5&tilt=30&orijentacija=jug")
+    assert pozivi == []
+
+
+def test_osvjezavanje_ne_uspije_stari_podaci_ostaju(klijent, monkeypatch):
+    preuzimanje_prije(5)
+    pozivi = brojac_preuzimanja(monkeypatch)   # glumi da API ne radi
+    odgovor = klijent.get("/api/prognoza?lokacija=Podgorica&snaga=5&tilt=30&orijentacija=jug")
+    assert len(pozivi) == 1
+    assert odgovor.status_code == 200 and odgovor.get_json()["tilt"] == 30

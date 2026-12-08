@@ -178,6 +178,8 @@ python app.py
 - **Brojevi na stranicama:** nijedan rezultat nije upisan u šablon. Rezultati dolaze iz API-ja; na `/o-podacima` vrijednosti dolaze iz `config.py`, a primjeri se računaju funkcijama aplikacije. Povrat se prikazuje na jednu decimalu.
 - **Vrijeme u bazi (prije Faze 5):** sva vremena čuvamo u **zimskom vremenu (UTC+1)** cijele godine. Open-Meteo daje jedan fiksni pomak za cijeli odgovor (onaj koji važi u trenutku zahtjeva: zimi +1, ljeti +2). Provjereno na podacima za 2025: 30.03. ima sat 02:00, 26.10. ima 24 sata, svih 8.760 sati jedinstveno, vrh zračenja u 12 h i ljeti. Pri upisu se vrijeme pretvara pomoću `utc_offset_seconds` iz odgovora (`u_zimsko_vrijeme()` u `baza/baza.py`). U interfejsu i README piše: "Sva vremena su prikazana u zimskom vremenu (UTC+1)."
 
+- **Osvježavanje pri otvaranju stranice:** `obezbijedi_prognozu()` u `app.py` ponovo preuzme prognozu za grad i položaj ako je posljednji pokušaj (uspješan ili ne) stariji od `INTERVAL_OSVJEZAVANJA_MIN` (60 min). Unutar intervala čita se iz baze. Isto radi i `/api/status` (Početna, 30°/jug). `osvjezavanje.py` i dalje osvježava sve gradove u pozadini.
+
 **Otvoreno:**
 
 - (trenutno ništa)

@@ -80,17 +80,27 @@ def opis_izvora(satni):
 
 
 def obezbijedi_prognozu(lokacija, tilt, azimuth):
-    """Ako za položaj nema današnje prognoze u bazi, preuzme je jednom.
+    """Osvježava prognozu za položaj kad korisnik otvori stranicu, ako je potrebno.
 
-    Vraća (tilt, azimuth, napomena) koji se stvarno koriste. Ako preuzimanje ne uspije,
-    prelazi na 30°/jug uz napomenu.
+    Preuzima ponovo ako za položaj još nije preuzimana ili je posljednji pokušaj (uspješan ili ne)
+    stariji od INTERVAL_OSVJEZAVANJA_MIN minuta. Tako i bez osvjezavanje.py podaci budu svježi,
+    a Open-Meteo ne dobija zahtjev pri svakom osvježavanju stranice.
+
+    Vraća (tilt, azimuth, napomena) koji se stvarno koriste. Ako preuzimanje ne uspije, a za
+    današnji dan nema ni starih podataka za taj položaj, prelazi na 30°/jug uz napomenu.
     """
-    danas = danas_zimsko().isoformat()
-    if broj_satnih_zapisa(lokacija, danas, danas, "prognoza", tilt, azimuth, putanja=baza()):
-        return tilt, azimuth, None
+    posljednje = procitaj_posljednje_preuzimanje(lokacija, izvor=IZVOR_PROGNOZA, putanja=baza(),
+                                                 tilt=tilt, azimuth=azimuth)
+    if posljednje:
+        starost_min = (datetime.now(timezone.utc)
+                       - datetime.fromisoformat(posljednje["preuzeto_utc"])).total_seconds() / 60
+    if posljednje is None or starost_min >= INTERVAL_OSVJEZAVANJA_MIN:
+        prikupi(lokacija, tilt=tilt, azimuth=azimuth, putanja_baze=baza())
 
-    rezultat = prikupi(lokacija, tilt=tilt, azimuth=azimuth, putanja_baze=baza())
-    if rezultat["uspjesno"] or (tilt, azimuth) == (REZERVNI_TILT, REZERVNI_AZIMUTH):
+    # Ima li (novih ili starih) podataka za danas za ovaj položaj?
+    danas = danas_zimsko().isoformat()
+    if (broj_satnih_zapisa(lokacija, danas, danas, "prognoza", tilt, azimuth, putanja=baza())
+            or (tilt, azimuth) == (REZERVNI_TILT, REZERVNI_AZIMUTH)):
         return tilt, azimuth, None
 
     napomena = (f"Prognozu za nagib {tilt}° i orijentaciju {naziv_orijentacije(azimuth)} "
@@ -229,6 +239,8 @@ def api_lokacije():
 @app.get("/api/status")
 def api_status():
     lokacija = provjeri_lokaciju(request.args.get("lokacija"))
+    # Status na Početnoj: i ovdje osvježi prognozu (osnovni položaj 30°/jug) ako je starija od intervala
+    obezbijedi_prognozu(lokacija, REZERVNI_TILT, REZERVNI_AZIMUTH)
     posljednje = procitaj_posljednje_preuzimanje(lokacija, izvor=IZVOR_PROGNOZA, putanja=baza())
     uspjesno = procitaj_posljednje_preuzimanje(lokacija, izvor=IZVOR_PROGNOZA,
                                                samo_uspjesna=True, putanja=baza())
