@@ -19,7 +19,8 @@ from config import (LOKACIJE, NAGIBI, ORIJENTACIJE, PR, UDIO_DIREKTNE_POTROSNJE,
                     URL_PROGNOZA, URL_ISTORIJA)
 from baza.baza import (PUTANJA_BAZE, kreiraj_bazu, procitaj_satne_podatke,
                        broj_satnih_zapisa, procitaj_posljednje_preuzimanje,
-                       procitaj_preuzimanje, sacuvaj_mjerenje, procitaj_mjerenja)
+                       procitaj_preuzimanje, sacuvaj_mjerenje, procitaj_mjerenja,
+                       obrisi_simulirana_mjerenja)
 from obrada.proizvodnja import (proizvodnja_po_satima, broj_upozorenja, agregiraj,
                                 prosjek_po_satu, ocekivana_satna_energija)
 from obrada.finansije import finansijska_procjena, preporuka
@@ -572,6 +573,20 @@ def api_mjerenja():
             "simuliranih": sum(1 for m in mjerenja if m["izmjereno"]["oznaka"] == "simulirano"),
         },
     })
+
+
+@app.post("/api/mjerenja/obrisi-simulirana")
+def api_obrisi_simulirana():
+    """Briše simulirane (demo) unose jednog sistema. Stvarni unosi ostaju."""
+    podaci = request.get_json(silent=True)
+    if not isinstance(podaci, dict):
+        return greska("Zahtjev mora biti JSON objekat.", 400)
+    lokacija = provjeri_lokaciju(podaci.get("lokacija"))
+    snaga = procitaj_broj(podaci.get("snaga_kwp"), "Snaga sistema (kWp)", 0.1, 100)
+    tilt = provjeri_nagib(podaci.get("tilt", 30))
+    azimuth = provjeri_orijentaciju(podaci.get("orijentacija", "jug"))
+    obrisano = obrisi_simulirana_mjerenja(lokacija, snaga, tilt, azimuth, putanja=baza())
+    return jsonify({"obrisano": obrisano, "vrsta": "simulirano"})
 
 
 if __name__ == "__main__":

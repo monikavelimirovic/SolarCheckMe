@@ -256,6 +256,7 @@ python app.py      # http://127.0.0.1:5000
 | `GET /api/poredjenje?lokacija=Podgorica&snaga=5&tilt=30&orijentacija=jug` | godišnja proizvodnja za 9 položaja (5 nagiba za izabranu orijentaciju + 5 orijentacija za izabrani nagib); položaji kojih nema u bazi preuzimaju se jednom |
 | `POST /api/pracenje` | očekivano vs izmjereno (`izmjereno_kwh`) ili simulirano (`simuliraj_gubitak`) + alarm; unos se čuva u tabelu `mjerenja` (ne čuva se ako je očekivanje za rezervni položaj 30°/jug ili za budući dan) |
 | `GET /api/mjerenja?lokacija=Podgorica&snaga=5&tilt=30&orijentacija=jug&dana=7` | sačuvana mjerenja za posljednjih 7 ili 30 dana, sa D, statusom i brojem alarma |
+| `POST /api/mjerenja/obrisi-simulirana` | briše **samo** simulirane unose jednog sistema (dugme „Obriši simulirane unose" na statistici); stvarni unosi ostaju |
 
 Svaki odgovor označava podatke: `meteoroloski` (Open-Meteo, sa izvorom i vremenom
 preuzimanja), `procjena` (naš proračun), `simulirano` (nije stvarno mjerenje).
@@ -274,7 +275,7 @@ Dva toka za dva tipa korisnika. Izbor režima se pamti u `localStorage` pregledn
 | A2 Rezultati | `/planiram/rezultati?...` | `/api/procjena` (kartice, mjeseci, ušteda kroz godine), `/api/prognoza` (7 dana), `/api/poredjenje` (tek na klik) |
 | B1 Moj sistem | `/imam/sistem` | — (sistem se pamti u pregledniku i prenosi u adresi) |
 | B2 Praćenje | `/imam/pracenje?...` | `/api/pracenje` (OK/ALARM, čuvanje mjerenja) |
-| B3 Statistika | `/imam/statistika?...` | `/api/mjerenja` (7/30 dana), `/api/prognoza` (7 dana) |
+| B3 Statistika | `/imam/statistika?...` | `/api/mjerenja` (7/30 dana), `/api/prognoza` (7 dana); demo dugmad: `/api/pracenje` sa `simuliraj_gubitak`, `/api/mjerenja/obrisi-simulirana` |
 | O podacima | `/o-podacima` | — (izvori, formule, pretpostavke, ograničenja, privatnost; vrijednosti iz `config.py`, primjeri izračunati našim funkcijama) |
 
 Stare adrese `/analiza` i `/pracenje` trajno (301) preusmjeravaju na `/planiram/unos` i

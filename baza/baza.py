@@ -249,3 +249,22 @@ def procitaj_mjerenja(lokacija, snaga_kwp, tilt, azimuth, od, do, putanja=PUTANJ
         return [dict(red) for red in redovi]
     finally:
         kon.close()
+
+
+def obrisi_simulirana_mjerenja(lokacija, snaga_kwp, tilt, azimuth, putanja=PUTANJA_BAZE):
+    """Briše SAMO simulirana mjerenja jednog sistema (dugme na statistici).
+
+    Stvarni unosi (vrsta 'uneseno') se nikad ne brišu. Vraća broj obrisanih redova.
+    """
+    kon = otvori_konekciju(putanja)
+    try:
+        with kon:
+            kursor = kon.execute(
+                """DELETE FROM mjerenja
+                   WHERE lokacija = ? AND snaga_kwp = ? AND tilt = ? AND azimuth = ?
+                     AND vrsta = 'simulirano'""",
+                (lokacija, snaga_kwp, tilt, azimuth),
+            )
+            return kursor.rowcount
+    finally:
+        kon.close()

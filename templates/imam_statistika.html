@@ -17,6 +17,25 @@
     <button type="button" class="prekidac-dugme" data-dana="30" aria-pressed="false">Posljednjih 30 dana</button>
 </div>
 
+{# Demo podaci za prezentaciju: SIMULIRANI unosi (vrsta 'simulirano'), nisu stvarna mjerenja #}
+<section class="kartica demo-kartica" aria-labelledby="naslovDemo">
+    <div class="demo-tekst">
+        <div class="kartica-zaglavlje">
+            <h2 id="naslovDemo">Demo podaci</h2>
+            <span class="oznaka oznaka-sim">Simulirano</span>
+        </div>
+        <p class="kartica-opis">
+            Za isprobavanje grafikona i alarma: upisuje simulirane unose za posljednjih 7 dana, sa gubicima od
+            <span id="demoGubici">–</span> %. Simulirani unosi su šrafirani i označeni. Dani sa vašim stvarnim unosom se ne mijenjaju.
+        </p>
+    </div>
+    <div class="demo-dugmad">
+        <button type="button" class="dugme" id="dugmeDemo">Popuni demo podatke (simulirano)</button>
+        <button type="button" class="dugme dugme-sporedno" id="dugmeObrisiDemo">Obriši simulirane unose</button>
+    </div>
+    <div id="porukaDemo" class="demo-poruka" role="status"></div>
+</section>
+
 <div id="porukaStatistika" role="alert"></div>
 
 {# Prazno stanje #}

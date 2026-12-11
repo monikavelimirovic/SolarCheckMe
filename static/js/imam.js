@@ -294,7 +294,10 @@ function crtajOdstupanje(kontejner, dani, mapa, prag) {
     const sirina = Math.min(korak * 0.6, 34);
     const y = v => G + (maksY - v) / (maksY - minY) * (V - G - Dn);
 
-    let svg = `<svg class="svg-grafikon" viewBox="0 0 ${S} ${V}" aria-hidden="true">`;
+    // Šrafura za simulirane dane: bijele kose linije preko boje stubića (boja i dalje kaže OK/alarm)
+    let svg = `<svg class="svg-grafikon" viewBox="0 0 ${S} ${V}" aria-hidden="true">` +
+        '<defs><pattern id="srafuraD" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">' +
+        '<line class="svg-srafura-bijela" x1="0" y1="0" x2="0" y2="6"/></pattern></defs>';
     const korakOse = maksY - minY > 80 ? 20 : 10;
     for (let v = Math.ceil(minY / korakOse) * korakOse; v <= maksY; v += korakOse) {
         svg += `<line class="${v === 0 ? 'svg-nula' : 'svg-mreza'}" x1="${L}" x2="${S - D}" y1="${y(v)}" y2="${y(v)}"/>` +
@@ -309,6 +312,11 @@ function crtajOdstupanje(kontejner, dani, mapa, prag) {
             const vrh = y(Math.max(m.D, 0));
             svg += `<rect class="${alarm ? 'svg-d-alarm' : 'svg-d-ok'}" x="${sredina - sirina / 2}" y="${vrh}" width="${sirina}" height="${Math.abs(y(m.D) - y(0))}" rx="2">` +
                    `<title>${formatirajDan(datum)}: D = ${broj(m.D, 1)} %${alarm ? ' (alarm)' : ' (OK)'}${m.izmjereno.oznaka === 'simulirano' ? ', simulirano' : ''}</title></rect>`;
+            const sim = m.izmjereno.oznaka === 'simulirano';
+            if (sim) {
+                svg += `<rect fill="url(#srafuraD)" x="${sredina - sirina / 2}" y="${vrh}" width="${sirina}" height="${Math.abs(y(m.D) - y(0))}" rx="2"/>`;
+                if (dani.length <= 7) svg += `<text class="svg-sim-tekst" x="${sredina}" y="${vrh - (alarm ? 24 : 6)}" text-anchor="middle">sim.</text>`;
+            }
             if (alarm) svg += `<text class="svg-alarm-znak" x="${sredina}" y="${vrh - 6}" text-anchor="middle">!</text>`;
         }
         const oznaka = oznakaDana(datum, i, dani.length, korak);
@@ -319,11 +327,12 @@ function crtajOdstupanje(kontejner, dani, mapa, prag) {
     const zaCitac = element('ul', 'samo-citac');
     dani.filter(d => mapa.has(d) && mapa.get(d).D !== null).forEach(d => {
         const m = mapa.get(d);
-        zaCitac.appendChild(element('li', '', `${formatirajDan(d)}: D = ${broj(m.D, 1)} %${m.status === 'ALARM' ? ', alarm' : ''}`));
+        zaCitac.appendChild(element('li', '', `${formatirajDan(d)}: D = ${broj(m.D, 1)} %${m.status === 'ALARM' ? ', alarm' : ''}` +
+            `${m.izmjereno.oznaka === 'simulirano' ? ', simulirano' : ''}`));
     });
     kontejner.innerHTML = svg;
     kontejner.append(legenda([['d-ok', 'odstupanje do granice (OK)'], ['d-alarm', 'iznad granice (alarm, znak !)'],
-                              ['ulaganje', `granica ${prag} %`]]), zaCitac);
+                              ['d-sim', 'šrafirano = simulirani dan (sim.)'], ['ulaganje', `granica ${prag} %`]]), zaCitac);
 }
 
 function tabelaMjerenja(mjerenja) {
@@ -403,15 +412,79 @@ async function ucitajMjerenja(s, dana) {
     document.getElementById('tabelaMjerenja').replaceChildren(tabelaMjerenja(r.mjerenja));
 }
 
+// ===================================================================== B3: DEMO PODACI (simulirano)
+
+// Simulirani gubici za posljednjih 7 dana (od najstarijeg do danas). Iznad 20 % je alarm.
+const DEMO_GUBICI = [3, 8, 12, 25, 5, 35, 10];
+
+// Upisuje SIMULIRANE unose preko istog API-ja kao "Simuliraj gubitak" na Praćenju (vrsta 'simulirano').
+// Dane koji već imaju stvarni unos preskače, da ga ne zamijeni.
+async function popuniDemo(s, porukaKutija) {
+    const danas = danasZimsko();
+    const od = new Date(Date.parse(danas + 'T00:00:00Z') - 6 * 86400 * 1000).toISOString().slice(0, 10);
+    const dani = datumiPerioda(od, danas);
+
+    const upit = new URLSearchParams({ lokacija: s.lokacija, snaga: s.snaga_kwp, tilt: s.tilt,
+                                       orijentacija: s.orijentacija, dana: '7' });
+    const postojeca = (await api(`/api/mjerenja?${upit}`)).mjerenja;
+    const stvarni = new Set(postojeca.filter(m => m.izmjereno.oznaka === 'uneseno').map(m => m.datum));
+
+    let upisano = 0;
+    const preskoceno = [], neuspjelo = [];
+    for (let i = 0; i < dani.length; i++) {
+        if (stvarni.has(dani[i])) { preskoceno.push(formatirajDan(dani[i])); continue; }
+        porukaKutija.replaceChildren(ucitavanje(`Upisujem simulirani unos ${i + 1} od ${dani.length}…`));
+        try {
+            const r = await api('/api/pracenje', { ...s, datum: dani[i], simuliraj_gubitak: String(DEMO_GUBICI[i]) });
+            if (r.statistika.sacuvano) upisano++; else neuspjelo.push(formatirajDan(dani[i]));
+        } catch (e) {
+            neuspjelo.push(formatirajDan(dani[i]));   // npr. za taj dan nema meteoroloških podataka u bazi
+        }
+    }
+    prikaziPoruke(porukaKutija, [
+        ['ok', `Upisano ${upisano} simuliranih unosa (nisu stvarna mjerenja).`],
+        ['info', preskoceno.length ? `Preskočeno jer već imaju vaš stvarni unos: ${preskoceno.join(', ')}` : null],
+        ['upozorenje', neuspjelo.length ? `Nije upisano (nema meteoroloških podataka za taj dan): ${neuspjelo.join(', ')}` : null],
+    ]);
+}
+
+async function obrisiDemo(s, porukaKutija) {
+    const r = await api('/api/mjerenja/obrisi-simulirana', s);
+    prikaziPoruke(porukaKutija, [['ok', `Obrisano ${r.obrisano} simuliranih unosa. Stvarni unosi su ostali.`]]);
+}
+
 function pokreniStatistiku() {
     const s = pripremiSistem();
     if (!s) return;
+    let period = 7;
     const dugmad = document.querySelectorAll('.prekidac-dugme');
     dugmad.forEach(dugme => dugme.addEventListener('click', () => {
         dugmad.forEach(d => d.setAttribute('aria-pressed', d === dugme ? 'true' : 'false'));
-        ucitajMjerenja(s, Number(dugme.dataset.dana));
+        period = Number(dugme.dataset.dana);
+        ucitajMjerenja(s, period);
     }));
-    ucitajMjerenja(s, 7);
+
+    // Demo dugmad: poslije upisa/brisanja ponovo učitaj statistiku
+    document.getElementById('demoGubici').textContent = DEMO_GUBICI.join(', ');
+    const porukaDemo = document.getElementById('porukaDemo');
+    const demoDugmad = [document.getElementById('dugmeDemo'), document.getElementById('dugmeObrisiDemo')];
+    const pokreniDemo = async radnja => {
+        demoDugmad.forEach(d => { d.disabled = true; });
+        try {
+            await radnja(s, porukaDemo);
+        } catch (e) {
+            porukaDemo.replaceChildren(poruka('greska', e.message));
+        } finally {
+            demoDugmad.forEach(d => { d.disabled = false; });
+            ucitajMjerenja(s, period);
+        }
+    };
+    demoDugmad[0].addEventListener('click', () => pokreniDemo(popuniDemo));
+    demoDugmad[1].addEventListener('click', () => {
+        if (window.confirm('Obrisati sve simulirane unose za ovaj sistem? Vaši stvarni unosi ostaju.')) pokreniDemo(obrisiDemo);
+    });
+
+    ucitajMjerenja(s, period);
     ucitajPrognozu(s);
 }
 

@@ -355,6 +355,27 @@ def test_ne_cuva_simulaciju_za_buduci_dan(klijent):
     assert klijent.get(MJERENJA).get_json()["mjerenja"] == []
 
 
+def test_brisanje_simuliranih_ne_dira_stvarne_unose(klijent):
+    from baza.baza import sacuvaj_mjerenje
+    juce = (aplikacija.danas_zimsko() - timedelta(days=1)).isoformat()
+    klijent.post("/api/pracenje", json={**SISTEM, "datum": DANAS, "simuliraj_gubitak": 30})
+    sacuvaj_mjerenje("Podgorica", 5.0, 30, 0, juce, 10.0, "uneseno", 18.0, "x", putanja=aplikacija.baza())
+    # Simulirani unos drugog sistema (6 kWp) ostaje
+    sacuvaj_mjerenje("Podgorica", 6.0, 30, 0, DANAS, 1.0, "simulirano", 2.0, "x", putanja=aplikacija.baza())
+
+    r = klijent.post("/api/mjerenja/obrisi-simulirana", json=SISTEM).get_json()
+    assert r == {"obrisano": 1, "vrsta": "simulirano"}
+    [m] = klijent.get(MJERENJA).get_json()["mjerenja"]
+    assert m["datum"] == juce and m["izmjereno"]["oznaka"] == "uneseno"
+    drugi = klijent.get("/api/mjerenja?lokacija=Podgorica&snaga=6&tilt=30&orijentacija=jug").get_json()
+    assert len(drugi["mjerenja"]) == 1
+
+
+def test_brisanje_simuliranih_neispravan_unos(klijent):
+    assert klijent.post("/api/mjerenja/obrisi-simulirana", json={**SISTEM, "lokacija": "Beograd"}).status_code == 400
+    assert klijent.post("/api/mjerenja/obrisi-simulirana", data="nije json").status_code == 400
+
+
 @pytest.mark.parametrize("adresa", [f"{MJERENJA}&dana=14", f"{MJERENJA}&dana=abc",
                                     MJERENJA.replace("Podgorica", "Beograd"),
                                     MJERENJA.replace("snaga=5", "snaga=0")])
