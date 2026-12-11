@@ -2,6 +2,7 @@
 __pycache__/
 podaci/sirovi/
 podaci/*.db
+podaci/*.db.gz
 .pytest_cache/
 podaci/arhiva/
 

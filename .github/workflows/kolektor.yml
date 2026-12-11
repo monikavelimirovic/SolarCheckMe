@@ -1,0 +1,58 @@
+# Kolektor podataka za javni sajt (Render).
+# Svakog sata pokrene kolektor_za_sajt.py (Open-Meteo -> SQLite) i objavi upakovanu bazu
+# u posebnu granu "podaci" (uvijek samo jedan commit, da repozitorijum ne raste).
+# Sajt na Render-u preuzima tu bazu i samo je prikazuje - Open-Meteo sa Render-a ne zove.
+
+name: Kolektor podataka
+
+on:
+  schedule:
+    - cron: "17 * * * *"   # svakog sata u 17. minutu (UTC); GitHub zna da kasni nekoliko minuta
+  workflow_dispatch:         # ručno pokretanje sa kartice Actions
+
+permissions:
+  contents: write            # potrebno za objavu grane "podaci"
+
+concurrency:
+  group: kolektor            # dva pokretanja nikad istovremeno
+  cancel-in-progress: false
+
+jobs:
+  prikupi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalacija biblioteka
+        run: pip install -r requirements.txt
+
+      - name: Prethodna baza (da se ERA5 ne preuzima ponovo)
+        run: |
+          mkdir -p podaci
+          if git fetch --depth=1 origin podaci; then
+            git show origin/podaci:solarcheck.db.gz | gunzip > podaci/solarcheck.db
+          else
+            echo "Grana podaci još ne postoji - pravi se nova baza."
+          fi
+
+      - name: Preuzimanje podataka
+        run: python kolektor_za_sajt.py
+
+      - name: Objava baze u granu podaci
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir objava
+          cp podaci/solarcheck.db.gz objava/
+          cd objava
+          git init -q -b podaci
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add solarcheck.db.gz
+          git commit -q -m "Podaci $(date -u '+%Y-%m-%d %H:%M') UTC"
+          git push -q -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" podaci

@@ -1,6 +1,7 @@
 # Render (render.com): opis web servisa za SolarCheck ME (besplatni plan).
-# Baza nije u gitu: pri pokretanju app.py je napravi i preuzme ERA5 2025 za Podgoricu.
-# Disk na besplatnom planu nije trajan: poslije ponovnog pokretanja baza se pravi iznova.
+# Baza nije u gitu: pri pokretanju app.py je napravi i preuzme gotove podatke sa IZVOR_BAZE_URL
+# (grana "podaci", puni je GitHub Actions svakog sata). Disk na besplatnom planu nije trajan:
+# poslije ponovnog pokretanja meteorološki podaci se preuzmu ponovo, a korisnički unosi se gube.
 services:
   - type: web
     name: solarcheck-me
@@ -14,3 +15,7 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.6
+      # Sajt NE zove Open-Meteo (Render-ove IP adrese dobijaju HTTP 429), nego preuzima
+      # gotovu bazu koju svakog sata puni GitHub Actions (.github/workflows/kolektor.yml).
+      - key: IZVOR_BAZE_URL
+        value: https://raw.githubusercontent.com/monikavelimirovic/SolarCheckMe/podaci/solarcheck.db.gz

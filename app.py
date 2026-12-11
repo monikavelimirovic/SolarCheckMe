@@ -11,16 +11,20 @@
 #   procjena     - naši proračuni
 #   simulirano   - simulirana "izmjerena" proizvodnja (NIJE stvarno mjerenje)
 
+import gzip
 import os
+import sqlite3
+import threading
 from datetime import datetime, timedelta, timezone
 
+import requests
 from flask import Flask, jsonify, redirect, request, render_template, url_for
 
 from config import (LOKACIJE, NAGIBI, ORIJENTACIJE, PR, UDIO_DIREKTNE_POTROSNJE,
                     GODINA_PROCJENE, PROGNOZA_STARA_NAKON_H, PRAG_ALARMA, PRAG_NEOBICNO_VISOKO, ZIMSKI_POMAK_S,
                     INTERVAL_OSVJEZAVANJA_MIN, SATNI_PARAMETRI, MODEL_ISTORIJA,
                     URL_PROGNOZA, URL_ISTORIJA)
-from baza.baza import (PUTANJA_BAZE, kreiraj_bazu, procitaj_satne_podatke,
+from baza.baza import (PUTANJA_BAZE, kreiraj_bazu, otvori_konekciju, procitaj_satne_podatke,
                        broj_satnih_zapisa, procitaj_posljednje_preuzimanje,
                        procitaj_preuzimanje, sacuvaj_mjerenje, procitaj_mjerenja,
                        obrisi_simulirana_mjerenja)
@@ -29,13 +33,17 @@ from obrada.proizvodnja import (proizvodnja_po_satima, broj_upozorenja, agregira
 from obrada.finansije import finansijska_procjena, preporuka
 from obrada.alarm import provjeri_alarm, simuliraj_izmjereno
 from prikupljanje import prikupi, IZVOR as IZVOR_PROGNOZA
-from preuzmi_istoriju import obezbijedi_istoriju
+from preuzmi_istoriju import obezbijedi_istoriju, ocekivani_broj_sati
 from validacija_unosa import (procitaj_broj, provjeri_lokaciju, provjeri_nagib,
                               provjeri_orijentaciju, provjeri_datum)
 
 app = Flask(__name__)
 app.config["PUTANJA_BAZE"] = PUTANJA_BAZE  # testovi ovo mijenjaju u privremenu bazu
 app.json.ensure_ascii = False             # naša slova (č, ć, š...) ostaju čitljiva u JSON-u
+# Hosting (Render): adresa gotove baze koju puni kolektor na GitHub Actions (kolektor_za_sajt.py).
+# Ako je postavljena, aplikacija NIKAD ne zove Open-Meteo, nego samo preuzima tu bazu.
+# Lokalno nije postavljena i sve radi kao ranije.
+app.config["IZVOR_BAZE_URL"] = os.environ.get("IZVOR_BAZE_URL")
 
 NAPOMENA_VRIJEME = "Sva vremena su prikazana u zimskom vremenu (UTC+1)."
 REZERVNI_TILT, REZERVNI_AZIMUTH = 30, 0  # ako API ne radi: podaci za 30°/jug
@@ -83,6 +91,82 @@ def opis_izvora(satni):
     }
 
 
+# ---------- Režim "samo čitanje" (hosting)
+
+TABELE_METEO = ("preuzimanja", "satni_podaci")  # mjerenja korisnika se NE diraju
+_sinhronizacija = {"posljednja": None}             # vrijeme posljednjeg pokušaja (UTC)
+_brava = threading.Lock()                          # dva zahtjeva ne sinhronizuju istovremeno
+
+
+def samo_citanje():
+    return bool(app.config["IZVOR_BAZE_URL"])
+
+
+def sinhronizuj_bazu(odmah=False):
+    """Preuzme gotovu bazu (gzip) sa IZVOR_BAZE_URL i zamijeni meteorološke tabele.
+
+    Radi najviše jednom u INTERVAL_OSVJEZAVANJA_MIN minuta (osim kad je odmah=True).
+    Preuzeta baza se prvo provjeri (ispravan SQLite, postoje tabele); tek onda se tabele
+    preuzimanja i satni_podaci zamijene u JEDNOJ transakciji. Tabela mjerenja ostaje.
+    Ako bilo šta ne uspije, ostaju stari podaci. Vraća True ako je baza zamijenjena.
+    """
+    sada = datetime.now(timezone.utc)
+    posljednja = _sinhronizacija["posljednja"]
+    if not odmah and posljednja and (sada - posljednja).total_seconds() < INTERVAL_OSVJEZAVANJA_MIN * 60:
+        return False
+    if not _brava.acquire(blocking=False):
+        return False  # drugi zahtjev već sinhronizuje; ovaj čita postojeće podatke
+    privremena = baza() + ".novo"
+    try:
+        _sinhronizacija["posljednja"] = sada
+        odgovor = requests.get(app.config["IZVOR_BAZE_URL"], timeout=60)
+        odgovor.raise_for_status()
+        with open(privremena, "wb") as f:
+            f.write(gzip.decompress(odgovor.content))
+
+        # Provjera preuzete baze prije nego išta promijenimo
+        provjera = sqlite3.connect(privremena)
+        try:
+            if provjera.execute("PRAGMA quick_check").fetchone()[0] != "ok":
+                raise ValueError("preuzeta baza nije ispravna")
+            for tabela in TABELE_METEO:
+                provjera.execute(f"SELECT COUNT(*) FROM {tabela}")  # greška ako tabele nema
+        finally:
+            provjera.close()
+
+        kon = otvori_konekciju(baza())
+        try:
+            kon.execute("ATTACH DATABASE ? AS nova", (privremena,))
+            with kon:  # jedna transakcija: ili sve ili ništa
+                kon.execute("DELETE FROM satni_podaci")
+                kon.execute("DELETE FROM preuzimanja")
+                for tabela in TABELE_METEO:
+                    kolone = ", ".join(red["name"] for red in kon.execute(f"PRAGMA table_info({tabela})"))
+                    kon.execute(f"INSERT INTO {tabela} ({kolone}) SELECT {kolone} FROM nova.{tabela}")
+            kon.execute("DETACH DATABASE nova")
+        finally:
+            kon.close()
+        print(f"Baza sinhronizovana sa {app.config['IZVOR_BAZE_URL']}", flush=True)
+        return True
+    except (requests.RequestException, OSError, ValueError, sqlite3.Error) as e:
+        print(f"Sinhronizacija baze nije uspjela: {e}", flush=True)
+        return False
+    finally:
+        if os.path.exists(privremena):
+            os.remove(privremena)
+        _brava.release()
+
+
+def istorija(lokacija, pocetak, kraj, tilt, azimuth):
+    """Istorijski podaci za položaj: lokalno ih preuzme ako fale; na hostingu samo provjeri bazu."""
+    if not samo_citanje():
+        return obezbijedi_istoriju(lokacija, pocetak, kraj, tilt, azimuth, putanja_baze=baza())
+    sinhronizuj_bazu()
+    postoji = broj_satnih_zapisa(lokacija, pocetak, kraj, "istorijski", tilt, azimuth, putanja=baza())
+    return {"uspjesno": postoji >= ocekivani_broj_sati(pocetak, kraj), "preuzeto": False,
+            "poruka_greske": None if postoji else "Podaci za ovaj položaj nisu u bazi sajta."}
+
+
 def obezbijedi_prognozu(lokacija, tilt, azimuth):
     """Osvježava prognozu za položaj kad korisnik otvori stranicu, ako je potrebno.
 
@@ -93,13 +177,16 @@ def obezbijedi_prognozu(lokacija, tilt, azimuth):
     Vraća (tilt, azimuth, napomena) koji se stvarno koriste. Ako preuzimanje ne uspije, a za
     današnji dan nema ni starih podataka za taj položaj, prelazi na 30°/jug uz napomenu.
     """
-    posljednje = procitaj_posljednje_preuzimanje(lokacija, izvor=IZVOR_PROGNOZA, putanja=baza(),
-                                                 tilt=tilt, azimuth=azimuth)
-    if posljednje:
-        starost_min = (datetime.now(timezone.utc)
-                       - datetime.fromisoformat(posljednje["preuzeto_utc"])).total_seconds() / 60
-    if posljednje is None or starost_min >= INTERVAL_OSVJEZAVANJA_MIN:
-        prikupi(lokacija, tilt=tilt, azimuth=azimuth, putanja_baze=baza())
+    if samo_citanje():
+        sinhronizuj_bazu()  # hosting: Open-Meteo ne zovemo, samo osvježimo gotovu bazu
+    else:
+        posljednje = procitaj_posljednje_preuzimanje(lokacija, izvor=IZVOR_PROGNOZA, putanja=baza(),
+                                                     tilt=tilt, azimuth=azimuth)
+        if posljednje:
+            starost_min = (datetime.now(timezone.utc)
+                           - datetime.fromisoformat(posljednje["preuzeto_utc"])).total_seconds() / 60
+        if posljednje is None or starost_min >= INTERVAL_OSVJEZAVANJA_MIN:
+            prikupi(lokacija, tilt=tilt, azimuth=azimuth, putanja_baze=baza())
 
     # Ima li (novih ili starih) podataka za danas za ovaj položaj?
     danas = danas_zimsko().isoformat()
@@ -336,12 +423,12 @@ def api_procjena():
     napomena = None
 
     # Istorijski podaci za izabrani položaj; ako ih nema i API ne radi -> 30°/jug
-    rezultat = obezbijedi_istoriju(lokacija, pocetak, kraj, tilt, azimuth, putanja_baze=baza())
+    rezultat = istorija(lokacija, pocetak, kraj, tilt, azimuth)
     if not rezultat["uspjesno"] and (tilt, azimuth) != (REZERVNI_TILT, REZERVNI_AZIMUTH):
         napomena = (f"Podatke za nagib {tilt}° i orijentaciju {naziv_orijentacije(azimuth)} "
                     f"trenutno nije moguće preuzeti. Procjena je urađena za nagib 30° i jug.")
         tilt, azimuth = REZERVNI_TILT, REZERVNI_AZIMUTH
-        rezultat = obezbijedi_istoriju(lokacija, pocetak, kraj, tilt, azimuth, putanja_baze=baza())
+        rezultat = istorija(lokacija, pocetak, kraj, tilt, azimuth)
 
     satni = procitaj_satne_podatke(lokacija, pocetak, kraj, "istorijski", tilt, azimuth,
                                    putanja=baza())
@@ -401,7 +488,7 @@ def api_poredjenje():
     polozaji, izvor = [], None
     for t, a in kombinacije:
         if api_radi:
-            rezultat = obezbijedi_istoriju(lokacija, pocetak, kraj, t, a, putanja_baze=baza())
+            rezultat = istorija(lokacija, pocetak, kraj, t, a)
             # Poslije mrežne greške ne pokušavamo dalje: svaki pokušaj bi čekao isti timeout.
             # Ostali položaji se čitaju samo iz baze.
             if rezultat.get("mrezna_greska"):
@@ -594,12 +681,15 @@ def api_obrisi_simulirana():
 
 
 def pripremi_hosting():
-    """Pokretanje na hostingu (Render): baza nije u gitu, pa je napravimo i preuzmemo
-    istorijske podatke (ERA5, GODINA_PROCJENE) za Podgoricu, 30°/jug.
+    """Pokretanje na hostingu (Render): baza nije u gitu.
 
-    Ako preuzimanje ne uspije, aplikacija se ipak pokreće: /api/procjena pokušava ponovo
-    pri prvom zahtjevu, a do tada korisnik vidi poruku o grešci (bez izmišljenih brojeva).
+    Ako je postavljen IZVOR_BAZE_URL: preuzme gotovu bazu koju puni kolektor na GitHub Actions
+    (Open-Meteo se sa hostinga ne zove). Inače preuzme ERA5 za Podgoricu, 30°/jug.
+    Ako ne uspije, aplikacija se ipak pokreće i korisnik vidi poruku o grešci (bez izmišljenih brojeva).
     """
+    if samo_citanje():
+        sinhronizuj_bazu(odmah=True)
+        return
     rezultat = obezbijedi_istoriju("Podgorica", f"{GODINA_PROCJENE}-01-01", f"{GODINA_PROCJENE}-12-31",
                                    REZERVNI_TILT, REZERVNI_AZIMUTH, putanja_baze=baza())
     if rezultat["uspjesno"]:
