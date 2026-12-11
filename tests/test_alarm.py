@@ -43,6 +43,21 @@ def test_vise_od_ocekivanog_je_ok():
     assert rezultat["D"] == -10.0 and rezultat["status"] == "OK"
 
 
+def test_mnogo_vise_od_ocekivanog_je_ok_uz_upozorenje():
+    # Primjer iz aplikacije: očekivano 1,22 kWh (100 % oblačno), uneseno 7 kWh -> D = -473,77 %
+    rezultat = provjeri_alarm(1.22, 7.0)
+    assert rezultat["status"] == "OK"            # pravilo alarma (D > 20 %) se ne mijenja
+    assert rezultat["provjeri_unos"] is True
+    assert "Provjerite" in rezultat["poruka"]
+
+
+def test_granica_upozorenja_50_posto():
+    assert provjeri_alarm(10.0, 15.0)["provjeri_unos"] is False   # D = -50 %: još bez upozorenja
+    assert provjeri_alarm(10.0, 15.1)["provjeri_unos"] is True    # D = -51 %
+    assert provjeri_alarm(10.0, 5.0)["provjeri_unos"] is False    # alarm, ne upozorenje
+    assert provjeri_alarm(0.0, 5.0)["provjeri_unos"] is False     # bez očekivane proizvodnje
+
+
 def test_negativne_vrijednosti_nisu_dozvoljene():
     with pytest.raises(ValueError):
         odstupanje(10, -1)

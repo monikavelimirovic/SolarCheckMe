@@ -110,7 +110,9 @@ function statusAlarma(alarm, simulirano) {
         OK: ['ok', 'OK — sistem radi u očekivanim granicama'],
         NEMA_PROIZVODNJE: ['upozorenje', 'Za ovaj dan nije očekivana proizvodnja'],
     };
-    const [vrsta, naslov] = vrste[alarm.status];
+    let [vrsta, naslov] = vrste[alarm.status];
+    // Izmjereno mnogo VIŠE od očekivanog: nije alarm, ali je žuto upozorenje (provjerite unos)
+    if (alarm.provjeri_unos) [vrsta, naslov] = ['upozorenje', 'Provjerite unos — proizvodnja je neobično visoka'];
     const kutija = element('div', 'status-veliki status-' + vrsta);
     kutija.tabIndex = -1;   // da fokus može doći ovdje poslije provjere
     const ikona = element('span', 'status-veliki-ikona');
@@ -356,7 +358,8 @@ function tabelaMjerenja(mjerenja) {
     const tbody = element('tbody');
     [...mjerenja].reverse().forEach(m => {   // najnovije gore
         const red = element('tr');
-        const status = { ALARM: ['greska', 'Alarm'], OK: ['ok', 'OK'], NEMA_PROIZVODNJE: ['upozorenje', 'Bez proizvodnje'] }[m.status];
+        const status = m.provjeri_unos ? ['upozorenje', 'Provjeri unos']
+            : { ALARM: ['greska', 'Alarm'], OK: ['ok', 'OK'], NEMA_PROIZVODNJE: ['upozorenje', 'Bez proizvodnje'] }[m.status];
         const celije = [
             element('td', '', formatirajDan(m.datum)),
             element('td', 'broj-celija', broj(m.ocekivano.kwh)),

@@ -26,6 +26,10 @@ UDIO_DIREKTNE_POTROSNJE = 0.70
 # Alarm se pali ako je proizvodnja manja od očekivane za više od ovoliko procenata.
 PRAG_ALARMA = 20
 
+# Upozorenje (NIJE alarm): izmjereno je više od ovoliko procenata IZNAD očekivanog (D < -50 %).
+# Tolika razlika obično znači pogrešan unos ili prognozu koja se nije ostvarila.
+PRAG_NEOBICNO_VISOKO = 50
+
 # Koliko često (u minutima) preuzimamo novu prognozu.
 INTERVAL_OSVJEZAVANJA_MIN = 60
 

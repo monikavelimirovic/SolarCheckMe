@@ -87,6 +87,7 @@ E = P × (G / 1000) × PR × Δt
 D = (E_ocekivano − E_simulirano) / E_ocekivano × 100
 ```
 Alarm ako je `D > 20 %` **i** `E_ocekivano > 0`.
+Upozorenje (nije alarm, status ostaje OK): ako je `D < −50 %` (`PRAG_NEOBICNO_VISOKO` u `config.py`), izmjereno je neobično visoko → „provjerite unos ili prognoza se nije ostvarila". Polje `provjeri_unos` u odgovoru `provjeri_alarm()`.
 
 **Finansije (godišnje):**
 - odnos proizvodnje i potrošnje = godišnja proizvodnja / godišnja potrošnja × 100 %

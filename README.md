@@ -111,6 +111,7 @@ E = P × (G / 1000) × PR × Δt
 D = (E_ocekivano − E_izmjereno) / E_ocekivano × 100
 ```
 Alarm ako je `D > 20 %` i `E_ocekivano > 0`. Ako je `E_ocekivano = 0`, odstupanje se ne računa.
+Ako je `D < −50 %` (izmjereno mnogo više od očekivanog), to **nije alarm**, ali aplikacija prikazuje žuto upozorenje „Provjerite unos": najčešće je unesena ukupna umjesto dnevne proizvodnje, ili se prognoza nije ostvarila (npr. najavljeno 100 % oblačno, a bilo je sunca). Granica je `PRAG_NEOBICNO_VISOKO = 50` u `config.py`.
 
 **Finansije** (`obrada/finansije.py`, godišnje):
 ```

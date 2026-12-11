@@ -89,7 +89,9 @@
 
     <h3>Odstupanje proizvodnje (dnevno) i alarm</h3>
     <p class="formula">D = (E<sub>očekivano</sub> − E<sub>izmjereno</sub>) / E<sub>očekivano</sub> × 100</p>
-    <p class="kartica-opis">Alarm ako je D &gt; {{ prag }} % i E<sub>očekivano</sub> &gt; 0.</p>
+    <p class="kartica-opis">Alarm ako je D &gt; {{ prag }} % i E<sub>očekivano</sub> &gt; 0.
+        Ako je D &lt; −{{ prag_visoko }} % (izmjereno mnogo više od očekivanog), to nije alarm, nego upozorenje
+        da se provjeri unos (dnevna, a ne ukupna proizvodnja) ili da se prognoza nije ostvarila.</p>
     <p class="primjer">Primjer: očekivano {{ primjer_d.ocekivano | broj }} kWh, izmjereno {{ primjer_d.izmjereno | broj }} kWh
         → D = {{ primjer_d.alarm.D | broj(1) }} % → {{ primjer_d.alarm.status }}.</p>
 

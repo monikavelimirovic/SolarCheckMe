@@ -14,7 +14,7 @@ from datetime import datetime, timedelta, timezone
 from flask import Flask, jsonify, redirect, request, render_template, url_for
 
 from config import (LOKACIJE, NAGIBI, ORIJENTACIJE, PR, UDIO_DIREKTNE_POTROSNJE,
-                    GODINA_PROCJENE, PROGNOZA_STARA_NAKON_H, PRAG_ALARMA, ZIMSKI_POMAK_S,
+                    GODINA_PROCJENE, PROGNOZA_STARA_NAKON_H, PRAG_ALARMA, PRAG_NEOBICNO_VISOKO, ZIMSKI_POMAK_S,
                     INTERVAL_OSVJEZAVANJA_MIN, SATNI_PARAMETRI, MODEL_ISTORIJA,
                     URL_PROGNOZA, URL_ISTORIJA)
 from baza.baza import (PUTANJA_BAZE, kreiraj_bazu, procitaj_satne_podatke,
@@ -217,7 +217,8 @@ def o_podacima():
 
     return render_template(
         "o_podacima.html", stranica="o_podacima", tok=None,
-        pr=PR, udio=UDIO_DIREKTNE_POTROSNJE, prag=PRAG_ALARMA, godina=GODINA_PROCJENE,
+        pr=PR, udio=UDIO_DIREKTNE_POTROSNJE, prag=PRAG_ALARMA, prag_visoko=PRAG_NEOBICNO_VISOKO,
+        godina=GODINA_PROCJENE,
         interval=INTERVAL_OSVJEZAVANJA_MIN, parametri=SATNI_PARAMETRI, model=MODEL_ISTORIJA,
         url_prognoza=URL_PROGNOZA, url_istorija=URL_ISTORIJA, broj_gradova=len(LOKACIJE),
         nagibi=NAGIBI, orijentacije=ORIJENTACIJE, napomena_vrijeme=NAPOMENA_VRIJEME,
@@ -556,7 +557,7 @@ def api_mjerenja():
             "datum": red["datum"],
             "ocekivano": {"oznaka": "procjena", "kwh": red["ocekivano_kwh"]},
             "izmjereno": {"oznaka": red["vrsta"], "kwh": red["izmjereno_kwh"]},
-            "D": alarm["D"], "status": alarm["status"],
+            "D": alarm["D"], "status": alarm["status"], "provjeri_unos": alarm["provjeri_unos"],
         })
 
     return jsonify({

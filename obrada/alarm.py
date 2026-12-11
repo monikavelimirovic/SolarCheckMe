@@ -3,7 +3,7 @@
 # Formula iz prezentacije: D = (E_ocekivano − E_izmjereno) / E_ocekivano × 100
 # Alarm ako je D > prag (20 %) I E_ocekivano > 0.
 
-from config import PRAG_ALARMA
+from config import PRAG_ALARMA, PRAG_NEOBICNO_VISOKO
 
 
 def odstupanje(ocekivano, izmjereno):
@@ -17,9 +17,14 @@ def odstupanje(ocekivano, izmjereno):
     return round((ocekivano - izmjereno) / ocekivano * 100, 2)
 
 
-def provjeri_alarm(ocekivano, izmjereno, prag=PRAG_ALARMA):
-    """Vraća status 'OK', 'ALARM' ili 'NEMA_PROIZVODNJE', odstupanje D i poruku za korisnika."""
+def provjeri_alarm(ocekivano, izmjereno, prag=PRAG_ALARMA, prag_visoko=PRAG_NEOBICNO_VISOKO):
+    """Vraća status 'OK', 'ALARM' ili 'NEMA_PROIZVODNJE', odstupanje D i poruku za korisnika.
+
+    provjeri_unos=True: izmjereno je mnogo VEĆE od očekivanog (D < -prag_visoko).
+    To nije alarm (status ostaje 'OK'), nego upozorenje da se provjeri unos ili prognoza.
+    """
     d = odstupanje(ocekivano, izmjereno)
+    provjeri_unos = d is not None and d < -prag_visoko
 
     if d is None:
         status = "NEMA_PROIZVODNJE"
@@ -31,10 +36,14 @@ def provjeri_alarm(ocekivano, izmjereno, prag=PRAG_ALARMA):
         status = "OK"
         if d >= 0:
             poruka = f"OK: proizvodnja je {d:.0f} % manja od očekivane (prag je {prag} %)."
+        elif provjeri_unos:
+            poruka = (f"Proizvodnja je {-d:.0f} % veća od očekivane, što je neobično mnogo. "
+                      f"Provjerite da li ste unijeli proizvodnju samo za taj dan (ne ukupnu), "
+                      f"ili se prognoza nije ostvarila (npr. bilo je sunčanije nego što je najavljeno).")
         else:
             poruka = f"OK: proizvodnja je {-d:.0f} % veća od očekivane."
 
-    return {"status": status, "D": d, "prag": prag, "poruka": poruka}
+    return {"status": status, "D": d, "prag": prag, "poruka": poruka, "provjeri_unos": provjeri_unos}
 
 
 def simuliraj_izmjereno(ocekivano, gubitak_procenat):
