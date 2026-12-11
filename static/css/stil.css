@@ -36,6 +36,10 @@
     --boja-akcenat-tekst: #8F4F00;     /* zlatna kada je tekst (5,9:1) */
     --boja-akcenat-meka: #FDF5DF;      /* aktivni meni, oznaka "procjena", upozorenje */
     --boja-akcenat-ivica: #F1DFAE;
+    --boja-akcenat-svijetla: #F3C65A;  /* vrh zlatnog stubića (blagi gradijent) */
+    --boja-osnova-svijetla: #2C5E3D;   /* vrh tamnozelenog stubića */
+    --boja-ok-svijetla: #4A8F52;
+    --boja-alarm-svijetla: #D24A3F;
     --boja-maslina: #5E8226;           /* "ME" u logu */
     --boja-zelena-meka: #EBF3E8;       /* prelaz mišem u meniju, ikone */
     --boja-zelena-ikona: #4F6E1E;
@@ -504,8 +508,10 @@ legend { font-size: var(--font-lg); font-weight: var(--tezina-jaka); color: var(
 /* Stubičasti grafikon */
 .stubici { display: flex; align-items: stretch; gap: var(--razmak-1); height: 13rem; padding-top: var(--razmak-5); border-bottom: 2px solid var(--boja-ivica); }
 .stub-kolona { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-width: 0; position: relative; }
-.stub { width: 100%; max-width: 3rem; background: var(--boja-akcenat); border-radius: var(--zaobljenje-malo) var(--zaobljenje-malo) 0 0; transform-origin: bottom; animation: stub-rast var(--pojava) both; }
-.stub-vrh { background: var(--boja-osnova); }
+.stub { width: 100%; max-width: 3rem; background: linear-gradient(180deg, var(--boja-akcenat-svijetla), var(--boja-akcenat)); border-radius: var(--zaobljenje-malo) var(--zaobljenje-malo) 0 0; transform-origin: bottom; animation: stub-rast var(--pojava) both; }
+.stub-vrh { background: linear-gradient(180deg, var(--boja-osnova-svijetla), var(--boja-osnova)); }
+.stub-najvise { font-size: var(--font-xs); font-weight: var(--tezina-jaka); color: var(--boja-osnova); background: var(--boja-zelena-meka); padding: 0 var(--razmak-2); border-radius: var(--zaobljenje-puno); margin-bottom: var(--razmak-1); white-space: nowrap; }
+.stub-kolona:hover .stub { filter: brightness(1.06); }
 .stub-vrijednost { font-size: var(--font-xs); font-weight: var(--tezina-poluja); color: var(--boja-tekst); margin-bottom: var(--razmak-1); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .stub-vrijednost.skrivena { visibility: hidden; }
 .stub-kolona:hover .stub-vrijednost.skrivena { visibility: visible; }
@@ -514,12 +520,23 @@ legend { font-size: var(--font-lg); font-weight: var(--tezina-jaka); color: var(
 @keyframes stub-rast { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 @media (min-width: 48rem) { .stub-vrijednost.skrivena { visibility: visible; } }
 
+/* Gradijenti za SVG stubiće (definisani jednom u osnova.html) */
+.svg-definicije { position: absolute; width: 0; height: 0; overflow: hidden; }
+.prelaz-zlatni .prelaz-gore { stop-color: var(--boja-akcenat-svijetla); }
+.prelaz-zlatni .prelaz-dole { stop-color: var(--boja-akcenat); }
+.prelaz-zeleni .prelaz-gore { stop-color: var(--boja-osnova-svijetla); }
+.prelaz-zeleni .prelaz-dole { stop-color: var(--boja-osnova); }
+.prelaz-ok .prelaz-gore { stop-color: var(--boja-ok-svijetla); }
+.prelaz-ok .prelaz-dole { stop-color: var(--boja-ok); }
+.prelaz-alarm .prelaz-gore { stop-color: var(--boja-alarm-svijetla); }
+.prelaz-alarm .prelaz-dole { stop-color: var(--boja-alarm); }
+
 /* SVG grafikon (ušteda kroz godine): boje preko klasa, ne u SVG-u */
 .svg-grafikon { width: 100%; height: auto; display: block; overflow: visible; }
 .svg-grafikon text { font-family: var(--font); font-size: var(--font-xs); fill: var(--boja-tekst-sivi); font-variant-numeric: tabular-nums; }
 .svg-mreza { stroke: var(--boja-ivica); stroke-width: 1; }
 .svg-stub-prije { fill: var(--boja-ivica); }
-.svg-stub-poslije { fill: var(--boja-akcenat); }
+.svg-stub-poslije { fill: url(#prelazZlatni); }
 .svg-ulaganje { stroke: var(--boja-osnova); stroke-width: 2; stroke-dasharray: 6 5; }
 .svg-tacka { fill: var(--boja-osnova); stroke: var(--boja-pozadina); stroke-width: 3; }
 .svg-grafikon .svg-natpis { fill: var(--boja-osnova); font-weight: var(--tezina-poluja); font-size: var(--font-sm);
@@ -589,14 +606,14 @@ legend { font-size: var(--font-lg); font-weight: var(--tezina-jaka); color: var(
 .tabela .status-znak { padding: 0 var(--razmak-2); }
 
 /* Grafikoni toka B */
-.svg-ocekivano { fill: var(--boja-osnova); }
-.svg-izmjereno { fill: var(--boja-akcenat); }
+.svg-ocekivano { fill: url(#prelazZeleni); }
+.svg-izmjereno { fill: url(#prelazZlatni); }
 .svg-sim-pozadina { fill: var(--boja-simulirano-pozadina); }
 .svg-sim-linija { stroke: var(--boja-simulirano); stroke-width: 3; }
 .svg-simulirano { stroke: var(--boja-simulirano); stroke-width: 1.5; }
 .svg-grafikon .svg-sim-tekst { fill: var(--boja-simulirano); font-weight: var(--tezina-poluja); }
-.svg-d-ok { fill: var(--boja-ok); }
-.svg-d-alarm { fill: var(--boja-alarm); }
+.svg-d-ok { fill: url(#prelazOk); }
+.svg-d-alarm { fill: url(#prelazAlarm); }
 .svg-grafikon .svg-alarm-znak { fill: var(--boja-alarm); font-weight: var(--tezina-jaka); font-size: var(--font-md); }
 .svg-nula { stroke: var(--boja-tekst-sivi); stroke-width: 1.5; }
 .legenda-boja.ocekivano { background: var(--boja-osnova); }

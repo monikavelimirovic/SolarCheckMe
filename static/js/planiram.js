@@ -106,7 +106,8 @@ function crtajUstedu(kontejner, usteda, ulaganje, povrat) {
     for (let g = 1; g <= godina; g++) {
         const ukupno = usteda * g;
         const klasa = ukupno >= ulaganje ? 'svg-stub-poslije' : 'svg-stub-prije';
-        svg += `<rect class="${klasa}" x="${x(g - 1) + korak * 0.15}" y="${y(ukupno)}" width="${korak * 0.7}" height="${y(0) - y(ukupno)}" rx="2"/>`;
+        svg += `<rect class="${klasa}" x="${x(g - 1) + korak * 0.15}" y="${y(ukupno)}" width="${korak * 0.7}" height="${y(0) - y(ukupno)}" rx="2">` +
+               `<title>${g}. godina: ukupna ušteda ${broj(ukupno)} €</title></rect>`;
         if (g === 1 || g % 5 === 0) {
             svg += `<text x="${x(g - 0.5)}" y="${V - Dn + 18}" text-anchor="middle">${g}.</text>`;
         }

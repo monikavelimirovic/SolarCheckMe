@@ -129,16 +129,19 @@ function crtajStubice(kontejner, stavke, jedinica, decimale = 0) {
         const jeVrh = najveca > 0 && s.vrijednost === najveca;
         const tekst = `${broj(s.vrijednost, decimale)} ${jedinica}`;
         const kolona = element('div', 'stub-kolona');
-        kolona.title = `${s.oznaka}: ${tekst}`;
+        // Tooltip (prelaz mišem): tačna vrijednost na dvije decimale
+        kolona.title = `${s.oznaka}: ${broj(s.vrijednost, 2)} ${jedinica}${jeVrh ? ' (najviše)' : ''}`;
+        // Najveći stubić: natpis "najviše" (ne samo druga boja)
+        if (jeVrh) kolona.appendChild(element('span', 'stub-najvise', 'najviše'));
         // Na telefonu se vidi samo vrijednost najvećeg stubića (ostale na dodir/prelaz mišem)
         kolona.appendChild(element('span', 'stub-vrijednost' + (jeVrh ? '' : ' skrivena'), broj(s.vrijednost, decimale)));
         const stub = element('div', 'stub' + (jeVrh ? ' stub-vrh' : ''));
         const udio = najveca > 0 ? s.vrijednost / najveca : 0;
-        stub.style.height = `calc((100% - 1.5rem) * ${udio})`;  // 1.5rem ostaje za broj iznad
+        stub.style.height = `calc((100% - 2.75rem) * ${udio})`;  // 2.75rem ostaje za broj i natpis "najviše" iznad
         kolona.appendChild(stub);
         stubici.appendChild(kolona);
         oznake.appendChild(element('span', '', s.oznaka));
-        zaCitac.appendChild(element('li', '', `${s.oznaka}: ${tekst}`));
+        zaCitac.appendChild(element('li', '', `${s.oznaka}: ${tekst}${jeVrh ? ' (najviše)' : ''}`));
     });
     kontejner.replaceChildren(element('p', 'napomena-mala', `Jedinica: ${jedinica}`), stubici, oznake, zaCitac);
 }

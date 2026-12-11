@@ -11,6 +11,19 @@
 <body data-stranica="{{ stranica }}" data-tok="{{ tok or '' }}">
     <a class="preskoci" href="#sadrzaj">Preskoči na sadržaj</a>
 
+    {# Blagi vertikalni gradijenti za SVG stubiće (jedno mjesto za sve grafikone).
+       Boje dolaze iz CSS-a (.prelaz-gore / .prelaz-dole), a stubići ih koriste preko fill: url(#...). #}
+    <svg class="svg-definicije" aria-hidden="true" focusable="false">
+        <defs>
+            {% for ime in ['Zlatni', 'Zeleni', 'Ok', 'Alarm'] %}
+            <linearGradient id="prelaz{{ ime }}" class="prelaz-{{ ime | lower }}" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" class="prelaz-gore"/>
+                <stop offset="1" class="prelaz-dole"/>
+            </linearGradient>
+            {% endfor %}
+        </defs>
+    </svg>
+
     <header class="zaglavlje">
         <div class="okvir">
             <div class="zaglavlje-red">

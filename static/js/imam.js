@@ -259,8 +259,11 @@ function crtajDane(kontejner, dani, mapa) {
         const m = mapa.get(datum);
         if (m) {
             const sim = m.izmjereno.oznaka === 'simulirano';
-            svg += `<rect class="svg-ocekivano" x="${sredina - sirina}" y="${y(m.ocekivano.kwh)}" width="${sirina}" height="${y(0) - y(m.ocekivano.kwh)}" rx="2"/>`;
-            svg += `<rect class="${sim ? 'svg-simulirano' : 'svg-izmjereno'}" x="${sredina}" y="${y(m.izmjereno.kwh)}" width="${sirina}" height="${y(0) - y(m.izmjereno.kwh)}" rx="2"${sim ? ' fill="url(#srafura)"' : ''}/>`;
+            // <title> = tooltip sa tačnom vrijednošću pri prelazu mišem
+            svg += `<rect class="svg-ocekivano" x="${sredina - sirina}" y="${y(m.ocekivano.kwh)}" width="${sirina}" height="${y(0) - y(m.ocekivano.kwh)}" rx="2">` +
+                   `<title>${formatirajDan(datum)}: očekivano ${broj(m.ocekivano.kwh)} kWh (procjena)</title></rect>`;
+            svg += `<rect class="${sim ? 'svg-simulirano' : 'svg-izmjereno'}" x="${sredina}" y="${y(m.izmjereno.kwh)}" width="${sirina}" height="${y(0) - y(m.izmjereno.kwh)}" rx="2"${sim ? ' fill="url(#srafura)"' : ''}>` +
+                   `<title>${formatirajDan(datum)}: ${sim ? 'simulirano' : 'izmjereno'} ${broj(m.izmjereno.kwh)} kWh${sim ? ' (nije stvarno mjerenje)' : ''}</title></rect>`;
             if (sim && dani.length <= 7) {
                 svg += `<text class="svg-sim-tekst" x="${sredina + sirina / 2}" y="${y(m.izmjereno.kwh) - 6}" text-anchor="middle">sim.</text>`;
             }
@@ -304,7 +307,8 @@ function crtajOdstupanje(kontejner, dani, mapa, prag) {
         if (m && m.D !== null) {
             const alarm = m.status === 'ALARM';
             const vrh = y(Math.max(m.D, 0));
-            svg += `<rect class="${alarm ? 'svg-d-alarm' : 'svg-d-ok'}" x="${sredina - sirina / 2}" y="${vrh}" width="${sirina}" height="${Math.abs(y(m.D) - y(0))}" rx="2"/>`;
+            svg += `<rect class="${alarm ? 'svg-d-alarm' : 'svg-d-ok'}" x="${sredina - sirina / 2}" y="${vrh}" width="${sirina}" height="${Math.abs(y(m.D) - y(0))}" rx="2">` +
+                   `<title>${formatirajDan(datum)}: D = ${broj(m.D, 1)} %${alarm ? ' (alarm)' : ' (OK)'}${m.izmjereno.oznaka === 'simulirano' ? ', simulirano' : ''}</title></rect>`;
             if (alarm) svg += `<text class="svg-alarm-znak" x="${sredina}" y="${vrh - 6}" text-anchor="middle">!</text>`;
         }
         const oznaka = oznakaDana(datum, i, dani.length, korak);
