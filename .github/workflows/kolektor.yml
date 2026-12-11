@@ -9,6 +9,11 @@ on:
   schedule:
     - cron: "17 * * * *"   # svakog sata u 17. minutu (UTC); GitHub zna da kasni nekoliko minuta
   workflow_dispatch:         # ručno pokretanje sa kartice Actions
+  push:                      # i odmah poslije izmjene kolektora
+    branches: [main]
+    paths:
+      - kolektor_za_sajt.py
+      - .github/workflows/kolektor.yml
 
 permissions:
   contents: write            # potrebno za objavu grane "podaci"
