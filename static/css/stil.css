@@ -44,6 +44,8 @@
     --boja-zelena-meka: #EBF3E8;       /* prelaz mišem u meniju, ikone */
     --boja-zelena-ikona: #4F6E1E;
     --boja-stranica: #F7F7F2;          /* krem pozadina stranice */
+    --boja-stranica-topla: #FCF3DE;    /* topli sjaj gore desno (blagi gradijent pozadine) */
+    --boja-stranica-gore: #FAF6EC;     /* vrh pozadine, prelazi u krem */
     --boja-sidebar: #FAF9F5;           /* bočni meni */
     --boja-pozadina: #FFFFFF;          /* kartice i polja */
     --boja-povrsina: #F3F5EE;          /* unutrašnje površine na bijeloj kartici */
@@ -91,6 +93,7 @@
     --sjenka-mala: 0 6px 20px -4px rgba(20, 54, 34, 0.07);
     --sjenka-kartica: 0 10px 28px -6px rgba(20, 54, 34, 0.055), 0 2px 6px -1px rgba(20, 54, 34, 0.025);
     --sjenka-hover: 0 16px 34px -8px rgba(20, 54, 34, 0.09), 0 4px 12px -2px rgba(20, 54, 34, 0.035);
+    --sjenka-kartica-hover: 0 22px 44px -12px rgba(20, 54, 34, 0.16), 0 6px 14px -4px rgba(20, 54, 34, 0.06);
     --sjenka-dugme: 0 10px 22px -6px rgba(22, 58, 36, 0.35);
 
     /* Tipografija */
@@ -129,7 +132,11 @@ body {
     font-size: var(--font-base);
     line-height: var(--prored);
     color: var(--boja-tekst);
-    background: var(--boja-stranica);
+    /* Vrlo blag topli gradijent: sjaj gore desno + prelaz od toplije krem ka krem. Ne pomjera se pri skrolu. */
+    background-color: var(--boja-stranica);
+    background-image: radial-gradient(ellipse 70% 55% at 100% 0%, var(--boja-stranica-topla), transparent 70%),
+                      linear-gradient(180deg, var(--boja-stranica-gore), var(--boja-stranica) 60%);
+    background-attachment: fixed;
     display: flex;
     flex-direction: column;
     min-height: 100vh;
@@ -267,7 +274,9 @@ main { flex: 1; padding: var(--razmak-6) 0 var(--razmak-8); }
     background: var(--boja-pozadina); border: 1px solid var(--boja-ivica-kartice);
     border-radius: var(--zaobljenje-veliko); padding: var(--razmak-5);
     box-shadow: var(--sjenka-kartica);
+    transition: box-shadow var(--prelaz), border-color var(--prelaz);
 }
+.kartica:hover { box-shadow: var(--sjenka-kartica-hover); }
 @media (min-width: 48rem) { .kartica { padding: var(--razmak-6); } }
 .kartica-zaglavlje { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--razmak-2); margin-bottom: var(--razmak-4); }
 .kartica-zaglavlje h2 { margin: 0; }
