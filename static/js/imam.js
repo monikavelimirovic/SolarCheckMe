@@ -162,6 +162,14 @@ function pokreniPracenje() {
 
     datum.value = danasZimsko();
     datum.max = danasZimsko();
+    // Polje za datum prikazuje format preglednika (npr. 12/11/2026), zato ispod pišemo naš: "petak, 11.12.2026."
+    const datumIspis = document.getElementById('datumIspis');
+    const ispisiDatum = () => {
+        datumIspis.textContent = /^\d{4}-\d{2}-\d{2}$/.test(datum.value) ? `Izabrani dan: ${datumPuno(datum.value)}` : '';
+    };
+    datum.addEventListener('input', ispisiDatum);
+    datum.addEventListener('change', ispisiDatum);
+    ispisiDatum();
     // Najviše što sistem može proizvesti za dan (ista granica kao na serveru)
     const snaga = Number(s.snaga_kwp.replace(',', '.'));
     if (Number.isFinite(snaga)) izmjereno.dataset.max = String(snaga * 24);

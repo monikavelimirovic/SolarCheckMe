@@ -188,3 +188,9 @@ def test_o_podacima_prati_config(klijent, monkeypatch):
 @pytest.mark.parametrize("putanja", ["/", "/planiram/unos", "/imam/statistika", "/o-podacima"])
 def test_link_o_podacima_na_svakoj_stranici(klijent, putanja):
     assert 'href="/o-podacima"' in klijent.get(putanja).get_data(as_text=True)
+
+
+def test_pracenje_ispisuje_datum_u_nasem_formatu(klijent):
+    # Polje za datum prikazuje format preglednika; ispod je mjesto za "petak, 11.12.2026."
+    html = klijent.get("/imam/pracenje").get_data(as_text=True)
+    assert 'id="datumIspis"' in html

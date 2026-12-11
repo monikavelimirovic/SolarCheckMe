@@ -440,6 +440,8 @@ main { flex: 1; padding: var(--razmak-6) 0 var(--razmak-8); }
 .polje input:hover, .polje select:hover { border-color: var(--boja-tekst-sivi); }
 .polje input:focus-visible, .polje select:focus-visible { border-color: var(--boja-osnova); outline-offset: 1px; }
 .polje input[aria-invalid="true"] { border-color: var(--boja-alarm); }
+.datum-ispis { margin: 0; font-size: var(--font-sm); font-weight: var(--tezina-poluja); color: var(--boja-osnova); }
+.datum-ispis:empty { display: none; }
 .polje-greska { margin: 0; color: var(--boja-alarm); font-size: var(--font-sm); font-weight: var(--tezina-poluja); }
 .polje-greska::before { content: "✕ "; }
 
