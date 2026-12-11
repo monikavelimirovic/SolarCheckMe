@@ -4,3 +4,7 @@ podaci/sirovi/
 podaci/*.db
 .pytest_cache/
 podaci/arhiva/
+
+# Ne objavljuje se na GitHub (dogovor 11.12.2026): snimci ekrana i video
+snimci_ekrana/
+*.mp4
