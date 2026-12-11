@@ -448,6 +448,24 @@ legend { font-size: var(--font-lg); font-weight: var(--tezina-jaka); color: var(
 .forma-dugmad .dugme:last-child { margin-left: auto; }
 .korak[hidden], .forma-dugmad [hidden] { display: none; }
 
+/* Forma lijevo + bočna kartica sa Solijem desno. Telefon i tablet: bočna kartica ide ispod forme. */
+.forma-raspored { display: grid; gap: var(--razmak-5); align-items: start; }
+@media (min-width: 70rem) { .forma-raspored { grid-template-columns: minmax(0, 36rem) minmax(16rem, 24rem); } }
+.bocna-kartica { display: flex; flex-direction: column; gap: var(--razmak-2); background: var(--boja-akcenat-meka); border-color: var(--boja-akcenat-ivica); }
+@media (min-width: 70rem) { .bocna-kartica { position: sticky; top: var(--razmak-6); } }
+.bocna-soli { display: flex; align-items: center; gap: var(--razmak-3); margin-bottom: var(--razmak-2); }
+.bocna-soli .soli { width: 3.5rem; height: 3.5rem; flex: none; }
+.bocna-soli .oblacic { font-size: var(--font-base); font-weight: var(--tezina-jaka); }
+.bocna-kartica h3 { font-size: var(--font-base); font-weight: var(--tezina-jaka); margin: var(--razmak-3) 0 var(--razmak-1); }
+.bocna-kartica p { font-size: var(--font-sm); color: var(--boja-tekst); margin: 0; }
+.lista-dobit { margin: 0; padding-left: var(--razmak-5); display: grid; gap: var(--razmak-1); font-size: var(--font-sm); }
+.lista-dobit li::marker { color: var(--boja-akcenat-tekst); font-weight: var(--tezina-jaka); }
+.sazetak-unosa { margin: 0; display: grid; gap: var(--razmak-1); font-size: var(--font-sm); background: var(--boja-pozadina); border-radius: var(--zaobljenje-srednje); padding: var(--razmak-3) var(--razmak-4); }
+.sazetak-unosa div { display: flex; justify-content: space-between; gap: var(--razmak-3); }
+.sazetak-unosa div + div { border-top: 1px solid var(--boja-ivica); padding-top: var(--razmak-1); }
+.sazetak-unosa dt { color: var(--boja-tekst-sivi); }
+.sazetak-unosa dd { margin: 0; font-weight: var(--tezina-poluja); color: var(--boja-naslov); text-align: right; }
+
 /* Traka napretka */
 .koraci { display: flex; gap: var(--razmak-2); list-style: none; margin: 0 0 var(--razmak-5); padding: 0; max-width: 36rem; counter-reset: none; }
 .koraci li { flex: 1; display: flex; flex-direction: column; gap: var(--razmak-1); font-size: var(--font-xs); color: var(--boja-tekst-sivi); }

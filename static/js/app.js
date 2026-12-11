@@ -167,6 +167,59 @@ function provjeriPolje(polje) {
     return !poruka;
 }
 
+// "2026-12-11" -> "petak, 11.12.2026." (naš format; polje za datum prikazuje format preglednika)
+const DANI_PUNO = ['nedjelja', 'ponedjeljak', 'utorak', 'srijeda', 'četvrtak', 'petak', 'subota'];
+function datumPuno(datum) {
+    const [g, m, d] = datum.split('-').map(Number);
+    return `${DANI_PUNO[new Date(g, m - 1, d).getDay()]}, ${datum.slice(8, 10)}.${datum.slice(5, 7)}.${g}.`;
+}
+
+// Da li polje ulazi u sažetak: u formi po koracima samo koraci koje je korisnik već vidio,
+// inače samo polja koja se trenutno vide (npr. "kWh" ili "gubitak", zavisno od izbora)
+function poljeUSazetku(polje) {
+    const korak = polje.closest('fieldset.korak');
+    if (korak) return korak.dataset.posjecen === 'da';
+    return !polje.closest('[hidden]');
+}
+
+// Bočna kartica "Vaš unos do sada": naziv polja (iz labele) i vrijednost, osvježava se dok korisnik kuca.
+// Tekst ide preko textContent, pa korisnički unos ne može postati HTML.
+function osvjeziSazetakUnosa() {
+    const lista = document.getElementById('sazetakUnosa');
+    if (!lista) return;
+    const forma = document.getElementById(lista.dataset.forma);
+    const redovi = [];
+    forma.querySelectorAll('input, select').forEach(polje => {
+        if (!poljeUSazetku(polje)) return;
+        if (polje.type === 'radio') {
+            if (!polje.checked) return;
+            const legenda = polje.closest('fieldset').querySelector('legend');
+            redovi.push([legenda.textContent, polje.nextElementSibling.firstChild.textContent.trim()]);
+            return;
+        }
+        const labela = forma.querySelector(`label[for="${polje.id}"]`);
+        if (!labela) return;
+        let vrijednost = polje.value.trim();
+        if (polje.tagName === 'SELECT') vrijednost = polje.options[polje.selectedIndex].text;
+        if (polje.type === 'date' && vrijednost) vrijednost = datumPuno(vrijednost);
+        redovi.push([labela.textContent, vrijednost || '—']);
+    });
+    lista.replaceChildren(...redovi.map(([naziv, vrijednost]) => {
+        const grupa = element('div');
+        grupa.append(element('dt', '', naziv), element('dd', 'brojevi', vrijednost));
+        return grupa;
+    }));
+}
+
+function pratiSazetakUnosa() {
+    const lista = document.getElementById('sazetakUnosa');
+    if (!lista) return;
+    const forma = document.getElementById(lista.dataset.forma);
+    forma.addEventListener('input', osvjeziSazetakUnosa);
+    forma.addEventListener('change', osvjeziSazetakUnosa);
+    osvjeziSazetakUnosa();
+}
+
 // Očekivana proizvodnja narednih 7 dana (tok A i tok B). ulazi: {lokacija, snaga_kwp, tilt, orijentacija}
 // Stranica mora imati elemente #izvorPrognoze, #porukaPrognoze i #grafikonPrognoze.
 async function ucitajPrognozu(ulazi) {
@@ -338,4 +391,7 @@ function pokreniPocetnu() {
 document.addEventListener('DOMContentLoaded', () => {
     postaviNavigaciju();
     if (document.body.dataset.stranica === 'pocetna') pokreniPocetnu();
+    // Bočna kartica forme (A1, B1, B2). Pokreće se poslije skripte stranice,
+    // jer ona prvo popuni polja (datum, sačuvani sistem) i označi korak.
+    setTimeout(pratiSazetakUnosa, 0);
 });

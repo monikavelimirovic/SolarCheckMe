@@ -11,11 +11,15 @@
     </div>
 </header>
 
+{# Forma lijevo, bočna kartica desno (na telefonu ispod forme) #}
+<div class="forma-raspored">
 <form id="formaPracenje" class="kartica forma-koraci" novalidate>
     <div class="polje">
         <label for="datum">Dan</label>
         <input id="datum" name="datum" type="date" required aria-describedby="datumPomoc datumGreska">
         <small id="datumPomoc">Danas ili neki raniji dan za koji imamo meteorološke podatke.</small>
+        {# Izabrani dan u našem formatu (polje datuma prikazuje format preglednika) #}
+        <p class="datum-ispis" id="datumIspis" aria-live="polite"></p>
         <p class="polje-greska" id="datumGreska" hidden></p>
     </div>
 
@@ -49,6 +53,25 @@
         <button type="submit" class="dugme" id="dugmeProvjeri">Provjeri <span aria-hidden="true">→</span></button>
     </div>
 </form>
+
+<aside class="kartica bocna-kartica" aria-labelledby="naslovBocna">
+    <div class="bocna-soli">
+        {% set soli_klasa = '' %}{% include 'dijelovi/soli.html' %}
+        <h2 id="naslovBocna" class="oblacic">Kako provjeriti sistem?</h2>
+    </div>
+    <ol class="lista-dobit">
+        <li>Izaberite dan (danas ili raniji).</li>
+        <li>Upišite koliko je sistem proizveo tog dana. Podatak piše na invertoru ili u njegovoj aplikaciji.</li>
+        <li>Mi izračunamo očekivanu proizvodnju iz stvarnih meteoroloških podataka i uporedimo.</li>
+    </ol>
+    <div class="savjet">
+        <h3>Kada je alarm?</h3>
+        <p>Kad je izmjereno više od {{ prag }} % manje od očekivanog. Jedan oblačan dan može dati alarm; ako se ponavlja, provjerite panele i invertor.</p>
+    </div>
+    <h3>Vaš unos do sada</h3>
+    <dl class="sazetak-unosa" id="sazetakUnosa" data-forma="formaPracenje"></dl>
+</aside>
+</div>
 
 <div id="porukaPracenje" role="alert"></div>
 

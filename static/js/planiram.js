@@ -29,6 +29,10 @@ function pokreniUnos() {
     function prikazi(i, fokus = true) {
         trenutni = i;
         koraci.forEach((k, j) => { k.hidden = j !== i; });
+        koraci[i].dataset.posjecen = 'da';   // ulazi u "Vaš unos do sada"
+        // Bočna kartica: savjet samo za trenutni korak
+        document.querySelectorAll('[data-savjet]').forEach(s => { s.hidden = s.dataset.savjet !== String(i + 1); });
+        osvjeziSazetakUnosa();
         traka.forEach((li, j) => {
             li.classList.toggle('zavrsen', j < i);
             if (j === i) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');

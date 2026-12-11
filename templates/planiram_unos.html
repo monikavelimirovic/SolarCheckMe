@@ -10,6 +10,9 @@
     <p>Tri kratka koraka. Procjenu računamo iz stvarnih satnih meteoroloških podataka za vaš grad.</p>
 </header>
 
+{# Forma lijevo, bočna kartica desno (na telefonu ispod forme) #}
+<div class="forma-raspored">
+<div class="forma-glavna">
 {# Traka napretka: JS označava trenutni korak (aria-current="step") #}
 <ol class="koraci" id="koraci" aria-label="Koraci unosa">
     <li data-korak="1"><span class="korak-broj">1</span><span class="korak-naziv">Lokacija</span></li>
@@ -99,6 +102,37 @@
         </button>
     </div>
 </form>
+</div>
+
+{# Bočna kartica: savjet za trenutni korak (JS prikazuje samo jedan) + sažetak unosa #}
+<aside class="kartica bocna-kartica" aria-labelledby="naslovBocna">
+    <div class="bocna-soli">
+        {% set soli_klasa = '' %}{% include 'dijelovi/soli.html' %}
+        <h2 id="naslovBocna" class="oblacic">Soli savjetuje</h2>
+    </div>
+    <div class="savjet" data-savjet="1">
+        <h3>Zašto grad?</h3>
+        <p>Za svaki grad preuzimamo stvarne satne podatke o zračenju za cijelu 2025. godinu. Primorje i jug imaju više sunca od sjevera.</p>
+    </div>
+    <div class="savjet" data-savjet="2" hidden>
+        <h3>Snaga i položaj panela</h3>
+        <p>Snagu (kWp) piše u ponudi instalatera. Ako ne znate nagib i orijentaciju, ostavite 30° i jug: to je najčešći dobar izbor.</p>
+    </div>
+    <div class="savjet" data-savjet="3" hidden>
+        <h3>Potrošnja i troškovi</h3>
+        <p>Saberite potrošnju sa računa za struju za posljednjih 12 mjeseci. Cijenu sistema uzmite iz ponude, sa ugradnjom.</p>
+    </div>
+    <h3>Šta ćete dobiti</h3>
+    <ul class="lista-dobit">
+        <li>godišnju proizvodnju i proizvodnju po mjesecima</li>
+        <li>uštedu i period povrata ulaganja</li>
+        <li>poređenje nagiba i orijentacija</li>
+        <li>prognozu proizvodnje za narednih 7 dana</li>
+    </ul>
+    <h3>Vaš unos do sada</h3>
+    <dl class="sazetak-unosa" id="sazetakUnosa" data-forma="formaUnos"></dl>
+</aside>
+</div>
 {% endblock %}
 
 {% block skripte %}<script src="{{ url_for('static', filename='js/planiram.js') }}"></script>{% endblock %}

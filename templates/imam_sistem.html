@@ -21,6 +21,8 @@
     <button type="button" id="zaboraviSistem" class="dugme dugme-sporedno dugme-malo">Zaboravi sistem</button>
 </div>
 
+{# Forma lijevo, bočna kartica desno (na telefonu ispod forme) #}
+<div class="forma-raspored">
 <form id="formaSistem" class="kartica forma-koraci" action="{{ url_for('imam_pracenje') }}" method="get" novalidate>
     <div class="polje">
         <label for="lokacija">Grad</label>
@@ -62,6 +64,26 @@
         <button type="submit" class="dugme">Sačuvaj i prati sistem <span aria-hidden="true">→</span></button>
     </div>
 </form>
+
+<aside class="kartica bocna-kartica" aria-labelledby="naslovBocna">
+    <div class="bocna-soli">
+        {% set soli_klasa = '' %}{% include 'dijelovi/soli.html' %}
+        <h2 id="naslovBocna" class="oblacic">Šta ćete dobiti</h2>
+    </div>
+    <ul class="lista-dobit">
+        <li>očekivanu proizvodnju za svaki dan, iz stvarnih meteoroloških podataka</li>
+        <li>upozorenje (alarm) kad sistem proizvede znatno manje od očekivanog</li>
+        <li>statistiku i grafikone za posljednjih 7 i 30 dana</li>
+        <li>prognozu proizvodnje za narednih 7 dana</li>
+    </ul>
+    <div class="savjet">
+        <h3>Savjet</h3>
+        <p>Nagib i orijentaciju izaberite što bliže stvarnom položaju panela na krovu. Što je položaj tačniji, to je i poređenje tačnije.</p>
+    </div>
+    <h3>Vaš unos do sada</h3>
+    <dl class="sazetak-unosa" id="sazetakUnosa" data-forma="formaSistem"></dl>
+</aside>
+</div>
 {% endblock %}
 
 {% block skripte %}<script src="{{ url_for('static', filename='js/imam.js') }}"></script>{% endblock %}
