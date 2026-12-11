@@ -482,6 +482,19 @@ legend { font-size: var(--font-lg); font-weight: var(--tezina-jaka); color: var(
 @media (min-width: 36rem) { .kartice-stat { grid-template-columns: repeat(2, 1fr); } }
 @media (min-width: 64rem) { .kartice-stat { grid-template-columns: repeat(4, 1fr); } }
 .kartica-stat .oznaka { align-self: flex-start; margin-top: var(--razmak-2); }
+
+/* Kartica-preporuka sa Solijem: tamnozelena, bijeli tekst (kontrast 12:1), zlatni nadnaslov (6,9:1) */
+.preporuka-kartica {
+    display: flex; flex-wrap: wrap; align-items: center; gap: var(--razmak-4) var(--razmak-5);
+    margin-bottom: var(--razmak-5); background: var(--boja-osnova); border-color: var(--boja-osnova);
+    color: var(--boja-tekst-na-tamnom);
+}
+.preporuka-kartica .soli { width: 4.5rem; height: 4.5rem; flex: none; }
+.preporuka-tekst { flex: 1; min-width: 14rem; }
+.preporuka-nadnaslov { font-size: var(--font-xs); font-weight: var(--tezina-jaka); text-transform: uppercase; letter-spacing: 0.13em; color: var(--boja-akcenat); }
+.preporuka-kartica h2 { color: var(--boja-tekst-na-tamnom); font-size: var(--font-xl); margin: var(--razmak-1) 0 var(--razmak-2); }
+.preporuka-kartica p { margin: 0; max-width: 46rem; }
+.preporuka-kartica .oznaka { align-self: flex-start; }
 .kartica-broj .skeleton { height: 1.75rem; }
 
 /* ===================================================================== 16. GRAFIKONI (običan HTML/CSS i SVG, bez biblioteka) */

@@ -42,7 +42,16 @@
         </div>
         {% endfor %}
     </section>
-    <p id="preporuka" class="poruka poruka-info" hidden></p>
+    {# Preporuka sa Solijem: naslov iz API-ja (obrada/finansije.py) + jedna rečenica objašnjenja iz brojeva procjene #}
+    <section id="preporuka" class="kartica preporuka-kartica" aria-labelledby="preporukaNaslov" hidden>
+        {% set soli_klasa = 'soli-animirano' %}{% include 'dijelovi/soli.html' %}
+        <div class="preporuka-tekst">
+            <span class="preporuka-nadnaslov">Soli kaže</span>
+            <h2 id="preporukaNaslov"></h2>
+            <p id="preporukaObjasnjenje"></p>
+        </div>
+        <span class="oznaka oznaka-procjena">Procjena</span>
+    </section>
 
     {# Proizvodnja po mjesecima #}
     <section class="kartica sekcija" aria-labelledby="naslovMjeseci">

@@ -147,8 +147,15 @@ function prikaziProcjenu(r) {
         p.period_povrata_god === null ? 'nema povrata' : `${broj(p.period_povrata_god, 1)} god.`;
     document.getElementById('karticeStat').setAttribute('aria-busy', 'false');
 
+    // Preporuka: naslov iz API-ja + jedna rečenica zašto (samo brojevi iz odgovora)
     const preporuka = document.getElementById('preporuka');
-    preporuka.textContent = p.preporuka;
+    document.getElementById('preporukaNaslov').textContent = p.preporuka;
+    const pokrivenost = p.odnos_proizvodnje_i_potrosnje_posto;
+    document.getElementById('preporukaObjasnjenje').textContent =
+        `Procijenjena proizvodnja od ${broj(p.godisnja_proizvodnja_kwh, 0)} kWh godišnje pokriva ` +
+        `${broj(pokrivenost, 1)} % vaše potrošnje od ${broj(u.godisnja_potrosnja_kwh, 0)} kWh` +
+        (pokrivenost >= 100 ? ', odnosno sistem bi proizveo više struje nego što domaćinstvo godišnje potroši.'
+                            : ', a ostatak struje bi i dalje dolazio iz mreže.');
     preporuka.hidden = !p.preporuka;
 
     // Mjeseci
