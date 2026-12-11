@@ -117,7 +117,7 @@ Verzije iz `.venv` (`pip freeze`) i sa računara na kom se razvija, 11.12.2026.
 | Open-Meteo Historical Weather API (ERA5) | v1 | eksterni servis | istorijski satni podaci 2025 | `config.URL_ISTORIJA` |
 | pytest | 9.2.0 | alat za testiranje | automatski testovi (ne ulazi u aplikaciju) | `tests/` |
 | VS Code | 1.149.0 | alat za razvoj | editor | — |
-| Git | 2.54.0.windows.1 | alat za verzije | istorija izmjena (28 commitova, od 04.12.2026) | repozitorijum |
+| Git | 2.54.0.windows.1 | alat za verzije | istorija izmjena (32 commita od 04.12. do 11.12.2026) | repozitorijum |
 | GitHub + GitHub Desktop | NEPOZNATO | servis / alat | udaljeni repozitorijum, push | remote `origin` |
 | Claude Code (ekstenzija za VS Code) | NEPOZNATO | AI asistent za programiranje | pomoć pri pisanju koda, testova i dokumentacije | `CLAUDE.md` (uputstvo za asistenta) |
 | Hosting za demo | nema | — | aplikacija radi lokalno (`python app.py`, 127.0.0.1:5000) | — |
