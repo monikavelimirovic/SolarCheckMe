@@ -26,6 +26,14 @@ Za redovno osvježavanje prognoze vidi „Automatsko osvježavanje prognoze“ i
 Ako baza ne postoji, `app.py` je napravi; podaci za izabrani položaj panela preuzimaju se
 pri prvom zahtjevu.
 
+## Postavljanje na Render (javni demo)
+
+Repozitorijum ima `render.yaml` (besplatni Python web servis): Render pokrene `pip install -r requirements.txt`, pa `python app.py`.
+
+- Render postavlja promjenljivu `PORT`. Tada `app.py` napravi bazu, preuzme ERA5 2025 za Podgoricu (30°/jug, 8.760 sati) i sluša na `0.0.0.0` **bez debug režima**. Lokalno (bez `PORT`) sve radi kao ranije.
+- Prognoza se osvježava pri otvaranju stranice (`obezbijedi_prognozu`, svakih 60 min); `osvjezavanje.py` se na Render-u ne pokreće.
+- Provjereno lokalno na čistoj kopiji bez baze (`PORT=10000 python app.py`): baza napravljena, ERA5 preuzet, procjena 6.818,75 kWh / 477,31 €.
+
 ## Arhitektura
 
 ```
@@ -333,4 +341,5 @@ Mjereno 04.12.2026. na laptopu (Windows 11, `python app.py`, 10 ponavljanja svak
 - **Poređenje položaja prvi put traje duže** (na stvarnim podacima 14 s za Podgoricu), jer
   preuzima cijelu 2025. za položaje kojih nema u bazi; sljedeći put ispod 1 s, iz baze.
 - **Vrijeme je UTC+1 cijele godine**; ljeti je prikazani sat za jedan manji od sata na zidu.
-- **Flask razvojni server** (`python app.py`) je za lokalni rad, nije za javni internet.
+- **Flask razvojni server** (`python app.py`) radi i na Render-u (demo), ali nije namijenjen za veći broj korisnika; za to bi trebao produkcioni server (npr. gunicorn ili waitress — nova biblioteka, nije uvedena).
+- **Render, besplatni plan:** disk nije trajan i servis se gasi poslije oko 15 min bez posjeta. Pri sljedećem otvaranju pokretanje traje duže (oko 1 min), baza se pravi iznova i ERA5 za Podgoricu se ponovo preuzima, a **unesena mjerenja (tok B) se gube**.

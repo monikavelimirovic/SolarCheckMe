@@ -1,0 +1,14 @@
+# Render (render.com): opis web servisa za SolarCheck ME (besplatni plan).
+# Baza nije u gitu: pri pokretanju app.py je napravi i preuzme ERA5 2025 za Podgoricu.
+# Disk na besplatnom planu nije trajan: poslije ponovnog pokretanja baza se pravi iznova.
+services:
+  - type: web
+    name: solarcheck-me
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python app.py
+    healthCheckPath: /api/lokacije
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.6

@@ -3,12 +3,15 @@
 # podataka još nema (dogovor iz CLAUDE.md, "Otvorena pitanja / odluke").
 #
 # Pokretanje: python app.py   ->  http://127.0.0.1:5000
+# Na hostingu (Render) je postavljen PORT: tada se baza napravi, preuzme ERA5 za Podgoricu
+# i server sluša na 0.0.0.0 bez debug režima (vidi pripremi_hosting na dnu fajla).
 #
 # Oznake podataka u odgovorima:
 #   meteoroloski - stvarni podaci iz Open-Meteo API-ja (izvor + period + vrijeme preuzimanja)
 #   procjena     - naši proračuni
 #   simulirano   - simulirana "izmjerena" proizvodnja (NIJE stvarno mjerenje)
 
+import os
 from datetime import datetime, timedelta, timezone
 
 from flask import Flask, jsonify, redirect, request, render_template, url_for
@@ -590,6 +593,27 @@ def api_obrisi_simulirana():
     return jsonify({"obrisano": obrisano, "vrsta": "simulirano"})
 
 
+def pripremi_hosting():
+    """Pokretanje na hostingu (Render): baza nije u gitu, pa je napravimo i preuzmemo
+    istorijske podatke (ERA5, GODINA_PROCJENE) za Podgoricu, 30°/jug.
+
+    Ako preuzimanje ne uspije, aplikacija se ipak pokreće: /api/procjena pokušava ponovo
+    pri prvom zahtjevu, a do tada korisnik vidi poruku o grešci (bez izmišljenih brojeva).
+    """
+    rezultat = obezbijedi_istoriju("Podgorica", f"{GODINA_PROCJENE}-01-01", f"{GODINA_PROCJENE}-12-31",
+                                   REZERVNI_TILT, REZERVNI_AZIMUTH, putanja_baze=baza())
+    if rezultat["uspjesno"]:
+        print("Istorijski podaci za Podgoricu su spremni.", flush=True)
+    else:
+        print(f"Istorijski podaci nisu preuzeti: {rezultat['poruka_greske']}", flush=True)
+
+
 if __name__ == "__main__":
     kreiraj_bazu()
-    app.run(debug=True)  # debug samo lokalno; app.run sluša samo na 127.0.0.1
+    port = os.environ.get("PORT")
+    if port:
+        # Hosting (Render postavlja PORT): javna adresa, BEZ debug režima
+        pripremi_hosting()
+        app.run(host="0.0.0.0", port=int(port), debug=False)
+    else:
+        app.run(debug=True)  # lokalno: debug, sluša samo na 127.0.0.1
