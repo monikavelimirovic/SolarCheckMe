@@ -867,6 +867,6 @@ flowchart LR
 | Stavka | Vrijednost |
 |---|---|
 | GitHub repozitorijum | https://github.com/monikavelimirovic/SolarCheckMe (remote `origin` u lokalnom repozitorijumu) |
-| Da li je public? | **Nije javno dostupan**: `git ls-remote` bez prijave traži korisničko ime, što znači da je repozitorijum privatan ili još nije objavljen. U lokalnom repozitorijumu nema grane `origin/main`, pa da li je kod pushovan: **NEPOZNATO** (push se radi preko GitHub Desktop). |
+| Da li je public? | **Nije javno dostupan**: `git ls-remote` bez prijave traži korisničko ime, što znači da je repozitorijum privatan ili još nije objavljen. Kod je pushovan na granu `main` 11.12.2026. Baza (`solarcheck.db`) i sirovi JSON fajlovi nisu u repozitorijumu. |
 | Demo link | nema; aplikacija radi lokalno na http://127.0.0.1:5000 (`python app.py`) |
 | Snimci ekrana | `snimci_ekrana/` (7 stranica, 11.12.2026) |
