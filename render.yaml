@@ -6,6 +6,8 @@ services:
     name: solarcheck-me
     runtime: python
     plan: free
+    # Frankfurt: druge izlazne IP adrese nego podrazumijevani Oregon (Open-Meteo je tamo vraćao HTTP 429)
+    region: frankfurt
     buildCommand: pip install -r requirements.txt
     startCommand: python app.py
     healthCheckPath: /api/lokacije
