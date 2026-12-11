@@ -194,3 +194,8 @@ def test_pracenje_ispisuje_datum_u_nasem_formatu(klijent):
     # Polje za datum prikazuje format preglednika; ispod je mjesto za "petak, 11.12.2026."
     html = klijent.get("/imam/pracenje").get_data(as_text=True)
     assert 'id="datumIspis"' in html
+
+
+def test_podnozje_bez_fonta_licenca_na_o_podacima(klijent):
+    assert "Font: Inter" not in klijent.get("/").get_data(as_text=True)
+    assert "OFL" in klijent.get("/o-podacima").get_data(as_text=True)
